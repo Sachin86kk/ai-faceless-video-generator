@@ -8,6 +8,7 @@ from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor
 from flask import Flask, abort, jsonify, render_template, request, send_file
 from engine import render, split_script, STYLES, RATIOS, VOICES
+from providers import neural_available, gpu_available
 
 app=Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"]=24*1024
@@ -37,7 +38,7 @@ def headers(response):
 
 @app.get("/")
 def home():
-    return render_template("index.html",ai=bool(os.getenv("OLLAMA_URL")))
+    return render_template("index.html",ai=bool(os.getenv("OLLAMA_URL")),neural=neural_available(),gpu=gpu_available())
 
 @app.get("/health")
 def health():
@@ -75,14 +76,18 @@ def create():
     if not isinstance(script,str) or not script.strip() or len(script)>2200:
         return jsonify(error="Enter 1–2200 characters of story content."),400
     options={k:data.get(k,v) for k,v in {"language":"Hindi","ratio":"9:16","style":"storybook",
-            "voice":"female","speed":155,"captions":True,"music":True,"ai":False}.items()}
+            "voice":"female","speed":155,"captions":True,"music":True,"ai":False,"neural":False,"gpu":False}.items()}
     for key,allowed in {"language":VOICES,"ratio":RATIOS,"style":STYLES,"voice":("male","female")}.items():
         if not isinstance(options[key],str) or options[key] not in allowed:
             return jsonify(error="Invalid "+key),400
     if type(options["speed"]) is not int or not 110<=options["speed"]<=200:
         return jsonify(error="Voice speed must be 110–200."),400
-    if any(type(options[k]) is not bool for k in ("captions","music","ai")):
+    if any(type(options[k]) is not bool for k in ("captions","music","ai","neural","gpu")):
         return jsonify(error="Invalid toggle."),400
+    if options["neural"] and not neural_available():
+        return jsonify(error="Neural voice worker is not configured."),400
+    if options["gpu"] and not gpu_available():
+        return jsonify(error="GPU video worker is not configured."),400
     if options["ai"] and not os.getenv("OLLAMA_URL"):
         return jsonify(error="AI planner is not configured."),400
     if not options["ai"] and len(split_script(script))>18:

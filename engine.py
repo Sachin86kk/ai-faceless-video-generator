@@ -11,6 +11,7 @@ import json
 import wave
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
+from providers import narrate, generate_clip, clip_frames
 
 FPS = 15
 RATIOS = {"9:16": (360, 640, 720, 1280), "16:9": (640, 360, 1280, 720), "1:1": (480, 480, 720, 720)}
@@ -174,6 +175,12 @@ def frame(w, h, scene, t, speaking, style, captions, index, total):
             d.ellipse((ex-3*u,cy-54*u,ex+3*u,cy-47*u),fill="#433340")
     mouth=2+min(10,speaking*36)
     d.ellipse((cx-7*u,cy-37*u-mouth*u/2,cx+7*u,cy-37*u+mouth*u/2),fill="#713f48")
+    return apply_captions(im, scene, captions)
+
+def apply_captions(im, scene, captions):
+    w,h=im.size
+    u=min(w,h)/360
+    d=ImageDraw.Draw(im)
     # Caption panel is rendered in the video, not a separate subtitle track.
     if captions:
         hindi=bool(re.search(r"[\u0900-\u097f]",scene["text"]))
@@ -216,8 +223,11 @@ def render(script, options, folder, progress=lambda stage,pct: None):
         normalized=folder/("pcm"+str(i)+".wav")
         voice=VOICES[options["language"]]+("+f3" if options["voice"]=="female" else "+m3")
         # stdin avoids command injection and command-line interpretation of input.
-        subprocess.run(["espeak-ng","-v",voice,"-s",str(options["speed"]),"-w",str(raw),"--stdin"],
-                       input=scene["text"].encode("utf-8"),check=True,stderr=subprocess.PIPE,timeout=40)
+        if options.get("neural"):
+            narrate(scene["text"],options,raw)
+        else:
+            subprocess.run(["espeak-ng","-v",voice,"-s",str(options["speed"]),"-w",str(raw),"--stdin"],
+                           input=scene["text"].encode("utf-8"),check=True,stderr=subprocess.PIPE,timeout=40)
         run(["ffmpeg","-nostdin","-y","-loglevel","error","-i",str(raw),"-ar",str(rate),"-ac","1","-c:a","pcm_s16le",str(normalized)])
         _,pcm=read_wav(normalized)
         pcm.extend([0]*int(rate*.18))
@@ -242,6 +252,13 @@ def render(script, options, folder, progress=lambda stage,pct: None):
         f.setnchannels(1);f.setsampwidth(2);f.setframerate(rate)
         if sys.byteorder!="little": all_pcm.byteswap()
         f.writeframes(all_pcm.tobytes())
+    clips=[]
+    if options.get("gpu"):
+        for i,(scene,_,_) in enumerate(audio):
+            progress("Generating AI scene "+str(i+1),32)
+            path=folder/("clip"+str(i)+".mp4")
+            generate_clip(scene,options,path)
+            clips.append(path)
     total=sum(a[2] for a in audio)
     output=folder/"video.mp4"
     tmp=folder/"video.tmp.mp4"
@@ -254,11 +271,12 @@ def render(script, options, folder, progress=lambda stage,pct: None):
         proc=subprocess.Popen(cmd,stdin=subprocess.PIPE,stdout=subprocess.DEVNULL,stderr=log)
         try:
             for index,(scene,pcm,nframes) in enumerate(audio):
+                frames=clip_frames(clips[index],w,h,FPS,nframes) if clips else None
                 for j in range(nframes):
                     start=j*rate//FPS; end=(j+1)*rate//FPS
                     values=pcm[start:end:8]
                     rms=math.sqrt(sum(v*v for v in values)/max(1,len(values)))/32768
-                    im=frame(w,h,scene,j/FPS,rms,style,options["captions"],index,len(audio))
+                    im=apply_captions(Image.frombytes("RGB",(w,h),next(frames)),scene,options["captions"]) if frames else frame(w,h,scene,j/FPS,rms,style,options["captions"],index,len(audio))
                     proc.stdin.write(im.tobytes())
                     done+=1
                     if done%FPS==0:
@@ -272,5 +290,6 @@ def render(script, options, folder, progress=lambda stage,pct: None):
             if proc.stdin and not proc.stdin.closed:
                 proc.stdin.close()
     tmp.replace(output)
+    for clip in clips: clip.unlink(missing_ok=True)
     progress("Ready",100)
     return {"scenes":scenes,"duration":round(total/FPS,2),"resolution":f"{ow}x{oh}"}
