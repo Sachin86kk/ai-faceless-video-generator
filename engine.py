@@ -1,5 +1,6 @@
 """CPU animation and narration pipeline. Original vector art; no remote media."""
 import array
+import bisect
 import math
 import os
 import re
@@ -13,7 +14,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 from providers import narrate, generate_clip, clip_frames
 
-FPS = 15
+FPS = 20
 RATIOS = {"9:16": (360, 640, 720, 1280), "16:9": (640, 360, 1280, 720), "1:1": (480, 480, 720, 720)}
 STYLES = {"storybook": ("#a9dce8", "#368c79", "#f7ab66", "#283b57"),
           "comic": ("#f9d67d", "#698b45", "#d94353", "#352c49"),
@@ -117,6 +118,17 @@ def frame(w, h, scene, t, speaking, style, captions, index, total):
             d.ellipse((x+dx*u-r*u,y+dy*u-r*u,x+dx*u+r*u,y+dy*u+r*u),fill="#e4edf0")
     d.rectangle((0,horizon,w,h),fill=ground)
     loc = scene["theme"]
+    story=scene["text"].lower()
+    action=scene.get("action","auto")
+    rain=any(k in story for k in ("rain","बारिश","बादल","वर्षा"))
+    magic=any(k in story for k in ("magic","golden","जादुई","सुनहरी","चमक"))
+    talking=action=="talk" or (action=="auto" and any(k in story for k in ("कहा","पूछा","बोला","said","asked","replied")))
+    walking=action=="walk" or (action=="auto" and any(k in story for k in ("गया","चल","लौट","walk","went","return")))
+    if rain:
+        d.rectangle((0,0,w,horizon),fill="#738598")
+        for k in range(5):
+            x=k*w/4; y=h*.12
+            d.ellipse((x-45*u,y-10*u,x+50*u,y+30*u),fill="#506479")
     if loc in ("mountain","meadow","forest"):
         for k in range(4):
             x=k*w/3-w*.13
@@ -157,10 +169,27 @@ def frame(w, h, scene, t, speaking, style, captions, index, total):
             d.ellipse((x,y,x+2*u,y+2*u),fill="#d8e5fa")
         d.ellipse((w*.64,h*.13,w*.86,h*.13+w*.22),fill="#be8de2")
         d.arc((w*.57,h*.17,w*.92,h*.17+w*.13),0,360,fill="#e6bb83",width=max(1,int(3*u)))
+    if loc in ("village","meadow","forest","mountain"):
+        d.polygon([(w*.46,horizon),(w*.56,horizon),(w*.88,h),(w*.12,h)],fill="#c9b18b")
+        for k in range(20):
+            x=(k*91+13)%w; y=horizon+(k*53)%max(1,h-horizon)
+            if abs(x-w/2)>w*.29:
+                d.line((x,y,x-4*u,y-7*u),fill="#245e4b",width=max(1,int(2*u)))
+                d.line((x,y,x+5*u,y-9*u),fill="#377d58",width=max(1,int(2*u)))
+                if k%3==0: d.ellipse((x-3*u,y-12*u,x+3*u,y-6*u),fill="#ffd5a2")
+    if magic and loc!="space":
+        tx=w*.75; ty=horizon-25*u
+        d.rounded_rectangle((tx-12*u,ty-100*u,tx+12*u,ty+20*u),radius=7*u,fill="#845b40")
+        for dx,dy,r in ((-26,-100,30),(22,-105,32),(0,-139,36)):
+            d.ellipse((tx+(dx-r)*u,ty+(dy-r)*u,tx+(dx+r)*u,ty+(dy+r)*u),fill="#78a955",outline="#efcd73",width=max(1,int(2*u)))
+        for k in range(10):
+            ang=k*.63+t*.9; rr=(39+10*math.sin(t+k))*u
+            x=tx+math.cos(ang)*rr;y=ty-110*u+math.sin(ang)*rr
+            d.polygon([(x-4*u,y),(x,y-6*u),(x+4*u,y),(x,y+6*u)],fill="#fff2a9")
     # Original recurring character, with walking cycle, arm gestures, blink and voice-driven mouth.
-    cx=w*.50+math.sin(t*1.3)*w*.105
-    cy=h*.68+math.sin(t*4)*3*u
-    phase=t*5
+    cx=w*(.38 if magic else .50)+(math.sin(t*1.1)*w*.09 if walking else 0)
+    cy=h*.62+math.sin(t*3)*2*u
+    phase=t*5 if walking else 0
     d.ellipse((cx-39*u,cy+63*u,cx+39*u,cy+76*u),fill="#526b67")
     for side in (-1,1):
         hip=(cx+side*13*u,cy+24*u)
@@ -168,7 +197,7 @@ def frame(w, h, scene, t, speaking, style, captions, index, total):
         d.line([hip,foot],fill="#35476b",width=max(3,int(12*u)))
         d.ellipse((foot[0]-10*u,foot[1]-4*u,foot[0]+11*u,foot[1]+5*u),fill="#27334c")
         shoulder=(cx+side*21*u,cy-14*u)
-        hand=(cx+side*(35+5*math.sin(phase))*u,cy+10*u+side*math.sin(phase)*14*u)
+        hand=(cx+side*(35+5*math.sin(phase))*u,cy+10*u+side*math.sin(t*3 if talking else phase)*14*u)
         d.line([shoulder,hand],fill="#bc7857",width=max(3,int(9*u)))
         d.ellipse((hand[0]-5*u,hand[1]-5*u,hand[0]+5*u,hand[1]+5*u),fill="#e9af82")
     d.rounded_rectangle((cx-24*u,cy-24*u,cx+24*u,cy+32*u),radius=12*u,fill=shirt,outline=ink,width=max(1,int(2*u)))
@@ -180,8 +209,18 @@ def frame(w, h, scene, t, speaking, style, captions, index, total):
             d.line((ex-4*u,cy-50*u,ex+4*u,cy-50*u),fill="#433340",width=max(1,int(2*u)))
         else:
             d.ellipse((ex-3*u,cy-54*u,ex+3*u,cy-47*u),fill="#433340")
-    mouth=2+min(10,speaking*36)
-    d.ellipse((cx-7*u,cy-37*u-mouth*u/2,cx+7*u,cy-37*u+mouth*u/2),fill="#713f48")
+    viseme=scene.get("_viseme","")
+    if not talking or speaking<.008 or viseme=="closed":
+        d.arc((cx-7*u,cy-41*u,cx+7*u,cy-33*u),0,180,fill="#713f48",width=max(1,int(2*u)))
+    else:
+        mw,mh={"round":(5,6),"wide":(9,3),"open":(7,7),"teeth":(8,2)}.get(viseme,(7,min(6,2+speaking*24)))
+        d.ellipse((cx-mw*u,cy-37*u-mh*u,cx+mw*u,cy-37*u+mh*u),fill="#713f48")
+        if viseme=="teeth":
+            d.line((cx-5*u,cy-37*u,cx+5*u,cy-37*u),fill="#fff2da",width=max(1,int(2*u)))
+    if rain:
+        for k in range(62):
+            x=(k*97+int(t*30))%w; y=(k*71+int(t*180))%h
+            d.line((x,y,x-4*u,y+11*u),fill="#c7e2f1",width=1)
     return apply_captions(im, scene, captions)
 
 def apply_captions(im, scene, captions):
@@ -212,11 +251,23 @@ def read_wav(path):
     if sys.byteorder!="little": pcm.byteswap()
     return rate,pcm
 
+def viseme_at(events,t):
+    if not events: return ""
+    index=bisect.bisect_right(events,[t,chr(0x10ffff)])-1
+    if index<0: return "closed"
+    p=events[index][1].lower().strip()
+    if not p or p.startswith(("_","m","p","b","ʔ")): return "closed"
+    if any(v in p for v in ("u","o","ʊ","ɔ","w")): return "round"
+    if any(v in p for v in ("i","e","ɪ","ɛ","j")): return "wide"
+    if any(v in p for v in ("a","ɑ","æ","ə","ʌ","ɐ")): return "open"
+    if p.startswith(("f","v","s","z","ʃ","ʒ")): return "teeth"
+    return "wide"
+
 def render(script, options, folder, progress=lambda stage,pct: None):
     folder=Path(folder).resolve()
     folder.mkdir(parents=True,exist_ok=True)
     progress("Planning scenes",8)
-    scenes=plan_script(script,options["language"],options.get("ai",False))
+    scenes=options.get("scenes") or plan_script(script,options["language"],options.get("ai",False))
     if not scenes or len(scenes)>MAX_SCENES:
         raise ValueError("Could not create a valid storyboard.")
     w,h,ow,oh=RATIOS[options["ratio"]]
@@ -229,19 +280,29 @@ def render(script, options, folder, progress=lambda stage,pct: None):
         raw=folder/("voice"+str(i)+".wav")
         normalized=folder/("pcm"+str(i)+".wav")
         voice=VOICES[options["language"]]+("+f3" if options["voice"]=="female" else "+m3")
-        # stdin avoids command injection and command-line interpretation of input.
+        events=[]
+        timing=folder/("timing"+str(i)+".json")
+        # Use speech-engine phoneme events for approximate viseme timing.
         if options.get("neural"):
             narrate(scene["text"],options,raw)
         else:
-            subprocess.run(["espeak-ng","-v",voice,"-s",str(options["speed"]),"-w",str(raw),"--stdin"],
-                           input=scene["text"].encode("utf-8"),check=True,stderr=subprocess.PIPE,timeout=40)
-        run(["ffmpeg","-nostdin","-y","-loglevel","error","-i",str(raw),"-ar",str(rate),"-ac","1","-c:a","pcm_s16le",str(normalized)])
+            try:
+                subprocess.run([sys.executable,str(Path(__file__).with_name("speech.py")),voice,str(options["speed"]),str(raw),str(timing)],
+                               input=scene["text"].encode("utf-8"),check=True,stderr=subprocess.PIPE,timeout=45)
+                events=json.loads(timing.read_text())
+                timing.unlink()
+            except (OSError,ValueError,subprocess.SubprocessError):
+                subprocess.run(["espeak-ng","-v",voice,"-s",str(options["speed"]),"-g","4","-w",str(raw),"--stdin"],
+                               input=scene["text"].encode("utf-8"),check=True,stderr=subprocess.PIPE,timeout=45)
+        filters="highpass=f=75,lowpass=f=8500"
+        if options.get("neural"): filters+=",atempo="+str(options["speed"]/145)
+        run(["ffmpeg","-nostdin","-y","-loglevel","error","-i",str(raw),"-af",filters,"-ar",str(rate),"-ac","1","-c:a","pcm_s16le",str(normalized)])
         _,pcm=read_wav(normalized)
-        pcm.extend([0]*int(rate*.18))
+        pcm.extend([0]*int(rate*.55))
         nframes=max(1,math.ceil(len(pcm)*FPS/rate))
         samples=round(nframes*rate/FPS)
         pcm.extend([0]*max(0,samples-len(pcm)))
-        audio.append((scene,pcm,nframes))
+        audio.append((scene,pcm,nframes,events))
         all_pcm.extend(pcm)
         raw.unlink(); normalized.unlink()
     if len(all_pcm)/rate>180:
@@ -252,7 +313,7 @@ def render(script, options, folder, progress=lambda stage,pct: None):
             t=i/rate
             note=(130.81,164.81,196,164.81)[int(t/2)%4]
             envelope=.5+.5*math.sin(math.pi*(t%2)/2)
-            bed=260*envelope*(math.sin(2*math.pi*note*t)+.35*math.sin(4*math.pi*note*t))
+            bed=120*envelope*(math.sin(2*math.pi*note*t)+.35*math.sin(4*math.pi*note*t))
             all_pcm[i]=max(-32768,min(32767,int(sample+bed)))
     wavpath=folder/"narration.wav"
     with wave.open(str(wavpath),"wb") as f:
@@ -261,7 +322,7 @@ def render(script, options, folder, progress=lambda stage,pct: None):
         f.writeframes(all_pcm.tobytes())
     clips=[]
     if options.get("gpu"):
-        for i,(scene,_,_) in enumerate(audio):
+        for i,(scene,_,_,_) in enumerate(audio):
             progress("Generating AI scene "+str(i+1),32)
             path=folder/("clip"+str(i)+".mp4")
             generate_clip(scene,options,path)
@@ -277,13 +338,14 @@ def render(script, options, folder, progress=lambda stage,pct: None):
     with open(folder/"ffmpeg.log","wb") as log:
         proc=subprocess.Popen(cmd,stdin=subprocess.PIPE,stdout=subprocess.DEVNULL,stderr=log)
         try:
-            for index,(scene,pcm,nframes) in enumerate(audio):
+            for index,(scene,pcm,nframes,events) in enumerate(audio):
                 frames=clip_frames(clips[index],w,h,FPS,nframes) if clips else None
                 for j in range(nframes):
                     start=j*rate//FPS; end=(j+1)*rate//FPS
                     values=pcm[start:end:8]
                     rms=math.sqrt(sum(v*v for v in values)/max(1,len(values)))/32768
-                    im=apply_captions(Image.frombytes("RGB",(w,h),next(frames)),scene,options["captions"]) if frames else frame(w,h,scene,j/FPS,rms,style,options["captions"],index,len(audio))
+                    render_scene=dict(scene,_viseme=viseme_at(events,j/FPS))
+                    im=apply_captions(Image.frombytes("RGB",(w,h),next(frames)),scene,options["captions"]) if frames else frame(w,h,render_scene,j/FPS,rms,style,options["captions"],index,len(audio))
                     proc.stdin.write(im.tobytes())
                     done+=1
                     if done%FPS==0:

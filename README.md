@@ -38,3 +38,6 @@ Saved stories and settings persist in browser localStorage; rendered videos stil
 
 ## Story splitting fix
 Long dialogue-rich scripts are automatically grouped into at most 18 render scenes without removing words. The 2,200-character input limit and 180-second narration limit still apply.
+
+## V0.3 director studio
+Editable storyboard with reorder/delete/add, scene location and motion, limited quick commands (not an LLM), 90–160 WPM presets, longer scene pauses, 20 fps, story-triggered rain and magic effects, and eSpeak phoneme event to viseme mapping for speaking characters. Speech helper runs in a subprocess with CLI fallback; lip sync remains approximate and is not applied to GPU clips. Hindi neural models are not bundled; select a properly licensed model if monetizing. No full generative cinematic engine or stock media library is included on CPU hosting.

@@ -7,7 +7,7 @@ import uuid
 from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor
 from flask import Flask, abort, jsonify, render_template, request, send_file
-from engine import render, split_script, STYLES, RATIOS, VOICES
+from engine import render, split_script, plan_script, STYLES, RATIOS, VOICES
 from providers import neural_available, gpu_available
 
 app=Flask(__name__)
@@ -67,6 +67,13 @@ def work(job_id,script,options):
         msg=str(exc) if isinstance(exc,ValueError) else "Rendering failed. Check server logs and installed dependencies."
         update(job_id,state="failed",stage="Failed",error=msg)
 
+@app.post("/api/storyboard")
+def storyboard():
+    data=request.get_json(silent=True)
+    if not isinstance(data,dict) or not isinstance(data.get("script"),str) or not 1<=len(data["script"].strip())<=2200:
+        return jsonify(error="Enter 1–2200 characters of story content."),400
+    return jsonify(scenes=plan_script(data["script"],"Hindi",False))
+
 @app.post("/api/jobs")
 def create():
     data=request.get_json(silent=True)
@@ -76,14 +83,26 @@ def create():
     if not isinstance(script,str) or not script.strip() or len(script)>2200:
         return jsonify(error="Enter 1–2200 characters of story content."),400
     options={k:data.get(k,v) for k,v in {"language":"Hindi","ratio":"9:16","style":"storybook",
-            "voice":"female","speed":155,"captions":True,"music":True,"ai":False,"neural":False,"gpu":False}.items()}
+            "voice":"female","speed":115,"captions":True,"music":True,"ai":False,"neural":False,"gpu":False}.items()}
     for key,allowed in {"language":VOICES,"ratio":RATIOS,"style":STYLES,"voice":("male","female")}.items():
         if not isinstance(options[key],str) or options[key] not in allowed:
             return jsonify(error="Invalid "+key),400
-    if type(options["speed"]) is not int or not 110<=options["speed"]<=200:
-        return jsonify(error="Voice speed must be 110–200."),400
+    if type(options["speed"]) is not int or not 85<=options["speed"]<=170:
+        return jsonify(error="Voice speed must be 85–170."),400
     if any(type(options[k]) is not bool for k in ("captions","music","ai","neural","gpu")):
         return jsonify(error="Invalid toggle."),400
+    edited=data.get("scenes")
+    if edited is not None:
+        if not isinstance(edited,list) or not 1<=len(edited)<=18:
+            return jsonify(error="Invalid storyboard."),400
+        clean=[]
+        for s in edited:
+            if not isinstance(s,dict) or not isinstance(s.get("text"),str) or not 1<=len(s["text"].strip())<=600 or s.get("theme") not in ("forest","village","ocean","city","space","mountain","meadow") or s.get("action","auto") not in ("auto","talk","walk","still"):
+                return jsonify(error="Invalid scene."),400
+            clean.append({"text":s["text"].strip(),"theme":s["theme"],"action":s.get("action","auto")})
+        if sum(len(s["text"]) for s in clean)>2200:
+            return jsonify(error="Storyboard exceeds 2200 characters."),400
+        options["scenes"]=clean
     if options["neural"] and not neural_available():
         return jsonify(error="Neural voice worker is not configured."),400
     if options["gpu"] and not gpu_available():

@@ -16,6 +16,12 @@ class EngineTest(unittest.TestCase):
         self.assertLessEqual(len(scenes),18)
         self.assertEqual(" ".join(scenes),script)
         self.assertTrue(all(s.strip() not in ('"', "'") for s in scenes))
+    def test_visemes(self):
+        from engine import viseme_at
+        events=[[0.1,"m"],[0.3,"a"],[0.6,"u"]]
+        self.assertEqual(viseme_at(events,0.2),"closed")
+        self.assertEqual(viseme_at(events,0.4),"open")
+        self.assertEqual(viseme_at(events,0.7),"round")
     def test_themes(self):
         self.assertEqual(theme("A forest"),"forest")
         self.assertEqual(theme("सुंदर नदी"),"ocean")
