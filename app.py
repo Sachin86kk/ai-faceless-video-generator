@@ -90,8 +90,6 @@ def create():
         return jsonify(error="GPU video worker is not configured."),400
     if options["ai"] and not os.getenv("OLLAMA_URL"):
         return jsonify(error="AI planner is not configured."),400
-    if not options["ai"] and len(split_script(script))>18:
-        return jsonify(error="Use at most 18 short scenes."),400
     if not all(shutil.which(name) for name in ("ffmpeg","espeak-ng")):
         return jsonify(error="FFmpeg and eSpeak NG are required."),503
     with LOCK:

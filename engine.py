@@ -20,12 +20,19 @@ STYLES = {"storybook": ("#a9dce8", "#368c79", "#f7ab66", "#283b57"),
           "night": ("#222c56", "#425a70", "#ed9b66", "#f1d6a2")}
 VOICES = {"Hindi": "hi", "English": "en-us", "Hinglish": "hi"}
 
+MAX_SCENES = 18
+
 def split_script(script):
-    parts = re.split(r"(?<=[.!?।])\s*|\n+", script.strip())
+    # Keep closing quotation marks attached to the sentence, and ignore blank lines.
+    parts = re.split(r"""(?<=[.!?।])\s+|(?<=[.!?।]["'”’])\s+|\n+""", script.strip())
     scenes = []
     for part in parts:
         words = part.split()
         scenes.extend(" ".join(words[i:i+22]) for i in range(0, len(words), 22))
+    # Combine neighbouring short scenes rather than reject or truncate the story.
+    while len(scenes) > MAX_SCENES:
+        i = min(range(len(scenes)-1), key=lambda j: len(scenes[j].split())+len(scenes[j+1].split()))
+        scenes[i:i+2] = [scenes[i]+" "+scenes[i+1]]
     return scenes
 
 def theme(text):
@@ -210,8 +217,8 @@ def render(script, options, folder, progress=lambda stage,pct: None):
     folder.mkdir(parents=True,exist_ok=True)
     progress("Planning scenes",8)
     scenes=plan_script(script,options["language"],options.get("ai",False))
-    if not scenes or len(scenes)>18:
-        raise ValueError("Enter a script with 1–18 short scenes (max 22 words per scene).")
+    if not scenes or len(scenes)>MAX_SCENES:
+        raise ValueError("Could not create a valid storyboard.")
     w,h,ow,oh=RATIOS[options["ratio"]]
     style=options["style"]
     audio=[]

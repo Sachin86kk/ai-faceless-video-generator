@@ -10,6 +10,12 @@ class EngineTest(unittest.TestCase):
     def test_split(self):
         self.assertEqual(split_script("एक कहानी। फिर क्या हुआ?"),["एक कहानी।","फिर क्या हुआ?"])
         self.assertEqual(len(split_script("word "*45)),3)
+    def test_long_dialogue_preserved(self):
+        script = ' '.join('उसने कहा, "नमस्ते।"' for _ in range(30))
+        scenes = split_script(script)
+        self.assertLessEqual(len(scenes),18)
+        self.assertEqual(" ".join(scenes),script)
+        self.assertTrue(all(s.strip() not in ('"', "'") for s in scenes))
     def test_themes(self):
         self.assertEqual(theme("A forest"),"forest")
         self.assertEqual(theme("सुंदर नदी"),"ocean")

@@ -35,3 +35,6 @@ Neural Hindi/English narration, character reference assets and consistent multi-
 
 ## V0.2 optional providers and browser history
 Saved stories and settings persist in browser localStorage; rendered videos still expire. The GPU selector requires COMFY_URL, COMFY_WORKFLOW (absolute path to a tested API-format workflow JSON with __PROMPT__ and optional __SEED__ placeholders), and COMFY_VIDEO_NODE (output node ID). COMFY_TOKEN is optional. Configure a trusted GPU worker yourself; no model or GPU is bundled. GPU scenes are looped to match narration, not guaranteed character-consistent or lip-synced. Neural speech requires Piper installed on the app host and PIPER_MODELS JSON mapping language:voice to local ONNX models (with config files). Neither optional provider is enabled on free CPU hosting. Review model licenses and generated assets.
+
+## Story splitting fix
+Long dialogue-rich scripts are automatically grouped into at most 18 render scenes without removing words. The 2,200-character input limit and 180-second narration limit still apply.
