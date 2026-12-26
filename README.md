@@ -73,3 +73,7 @@ RUN_RENDER_TEST=1 python -m unittest discover -s tests -v
 ```
 
 The second command exercises the full cast and MP4 encoding. The Hindi conversation test runs when both models are installed.
+
+## Small web hosts
+
+Set `TOONFORGE_SMALL_HOST=1` and `LP_NUM_THREADS=1` on memory-limited servers. This uses one isolated process per neural line, releases model memory before 3D rendering and enables **Quick preview** by default. Quick preview renders at 20 fps in 360×640, 640×360 or 480×480. Turn the checkbox off for the standard 30 fps 3D output. Start with one line, especially on a shared CPU. The API also accepts a boolean `preview` option. Use the Docker build argument `HINDI_VOICES=1` if both Hindi models should be installed. Set `STUDIO_PASSWORD` as a private runtime environment variable before exposing a hosted studio. Use any username when prompted.

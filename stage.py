@@ -93,7 +93,8 @@ def matrix(uniform, m):
 
 
 class Stage:
-    def __init__(self, w, h):
+    def __init__(self, w, h, preview=False):
+        self.detail = 11 if preview else 24
         self.w, self.h, self.aspect = w, h, w / h
         try:
             self.ctx = gl.create_standalone_context(
@@ -112,7 +113,7 @@ class Stage:
         self.quad = c.vertex_array(self.sky, [])
         self.buf = c.buffer(reserve=17 * 4 * 3000, dynamic=True)
         self.mesh = {}
-        for n in (8, 24):
+        for n in (8, self.detail):
             vertices, indices = sphere(n)
             v, i = c.buffer(vertices), c.buffer(indices)
             for p in (self.glass, self.sun):
@@ -122,10 +123,10 @@ class Stage:
                     i,
                     skip_errors=True,
                 )
-        self.depth = c.depth_texture((1024, 1024))
+        self.depth = c.depth_texture((384, 384) if preview else (1024, 1024))
         self.depth.repeat_x = self.depth.repeat_y = False
         self.shadow = c.framebuffer(depth_attachment=self.depth)
-        self.screen = c.simple_framebuffer((w, h), components=4, samples=4)
+        self.screen = c.simple_framebuffer((w, h), components=4, samples=0 if preview else 4)
         self.out = c.simple_framebuffer((w, h), components=4)
         self.set = c.simple_framebuffer((w // 2, h // 2), components=4)
         self.plate = c.texture(self.set.size, 3)
@@ -204,7 +205,7 @@ class Stage:
         self.glass["pulse"] = loud
         self.glass["speaker"] = int(speaker == "robot")
         cam = perform(self, stage, scene, style, t, elapsed, beat, loud, speaker, hero, index)
-        self.paint(items, 24, cam)
+        self.paint(items, self.detail, cam)
         self.ctx.copy_framebuffer(self.out, self.screen)
         return Image.frombytes("RGB", (self.w, self.h), self.out.read(components=3, alignment=1)).transpose(
             Image.Transpose.FLIP_TOP_BOTTOM

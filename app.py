@@ -29,14 +29,19 @@ JOBS = {}
 LOCK = threading.Lock()
 EXEC = ThreadPoolExecutor(max_workers=1)
 TOKEN = os.getenv("STUDIO_PASSWORD", "")
-MAX_ACTIVE = 3
+SMALL_HOST = os.getenv("TOONFORGE_SMALL_HOST") == "1"
+MAX_ACTIVE = 2 if SMALL_HOST else 3
 
 
 @app.before_request
 def protect():
     if TOKEN and request.path != "/health":
         auth = request.authorization
-        if not auth or auth.type != "basic" or not hmac.compare_digest(auth.password or "", TOKEN):
+        if (
+            not auth
+            or auth.type != "basic"
+            or not hmac.compare_digest((auth.password or "").encode(), TOKEN.encode())
+        ):
             return ("Studio login required", 401, {"WWW-Authenticate": 'Basic realm="ToonForge Studio"'})
     if request.endpoint == "create" and request.mimetype == "multipart/form-data":
         if request.headers.get("X-ToonForge") != "recording":
@@ -60,6 +65,7 @@ def home():
     return render_template(
         "index.html",
         animals=cast_options(),
+        small_host=SMALL_HOST,
         ai=bool(os.getenv("OLLAMA_URL")),
         voices=sorted(voice_paths()),
         gpu=gpu_available(),
@@ -74,6 +80,8 @@ def health():
         engine="cpu-vector",
         visuals=["cpu", "3d"],
         animal_count=len(ANIMALS),
+        neural_voices=sorted(voice_paths()),
+        preview_default=SMALL_HOST,
     ), 200 if ready else 503
 
 
@@ -143,10 +151,13 @@ def create():
     script = data.get("script")
     if not isinstance(script, str) or not script.strip() or len(script) > 2200:
         return jsonify(error="Enter 1–2200 characters of story content."), 400
+    if "preview" in data and type(data["preview"]) is not bool:
+        return jsonify(error="Invalid preview setting."), 400
     options = {
         k: data.get(k, v)
         for k, v in {
             "language": "Hindi",
+            "preview": SMALL_HOST,
             "ratio": "9:16",
             "style": "storybook",
             "voice": "female",

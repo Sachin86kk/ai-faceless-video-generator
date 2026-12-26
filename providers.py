@@ -31,6 +31,18 @@ def neural_available():
 def load_voice(path):
     from piper import PiperVoice
 
+    if os.getenv("TOONFORGE_SMALL_HOST") == "1":
+        import onnxruntime as ort
+        from piper.config import PiperConfig
+
+        settings = ort.SessionOptions()
+        settings.intra_op_num_threads = 1
+        settings.inter_op_num_threads = 1
+        settings.enable_cpu_mem_arena = False
+        settings.enable_mem_pattern = False
+        cfg = PiperConfig.from_dict(json.loads(Path(str(path) + ".json").read_text()))
+        session = ort.InferenceSession(str(path), sess_options=settings, providers=["CPUExecutionProvider"])
+        return PiperVoice(session=session, config=cfg)
     return PiperVoice.load(path)
 
 

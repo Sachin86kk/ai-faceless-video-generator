@@ -1,5 +1,6 @@
 """One clock for dialogue, facial animation and prop cues. Times are scene-relative."""
 
+import os
 import array
 import json
 from pathlib import Path
@@ -146,6 +147,22 @@ def fit_recording(guides, pcm, fps):
         offset += len(guide_pcm)
 
 
+def isolated_line(text, options, folder):
+    """Release model weights before the next scene or the graphics pass."""
+    with tempfile.TemporaryDirectory(dir=folder) as tmp:
+        request = {k: options[k] for k in ("language", "voice", "speed")}
+        request["text"] = text
+        subprocess.run(
+            [sys.executable, str(Path(__file__).with_name("voice_worker.py")), tmp],
+            input=json.dumps(request).encode(),
+            timeout=240,
+            check=True,
+        )
+        return np.fromfile(Path(tmp) / "line.pcm", dtype="<i2"), json.loads(
+            (Path(tmp) / "cues.json").read_text()
+        )
+
+
 def dialogue(scenes, options, folder, fps):
     """Build the final voice first. Frame counts are derived from PCM samples."""
     from providers import narrate
@@ -157,6 +174,8 @@ def dialogue(scenes, options, folder, fps):
     if recording is not None:
         guides = [reference(s["text"], options, folder) for s in scenes]
         source = fit_recording(guides, recording, fps)
+    elif options.get("neural") and os.getenv("TOONFORGE_SMALL_HOST") == "1":
+        source = (isolated_line(s["text"], settings(s), folder) for s in scenes)
     elif options.get("neural"):
         source = (narrate(s["text"], settings(s)) for s in scenes)
     else:

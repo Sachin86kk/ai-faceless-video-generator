@@ -266,12 +266,10 @@ def _render(script,options,folder,progress,stack):
     w,h,ow,oh=RATIOS[options["ratio"]]
     style=options["style"]
     three=options.get("visual")=="3d"
-    fps=30 if three else FPS
-    if three:
-        from stage import Stage
-        w,h=ow,oh
-        studio=Stage(w,h)
-        stack.callback(studio.close)
+    preview=three and options.get("preview",False)
+    fps=30 if three and not preview else FPS
+    if preview:
+        ow,oh=w,h
     rate=RATE
     audio=[]
     all_pcm=array.array("h")
@@ -280,6 +278,12 @@ def _render(script,options,folder,progress,stack):
         progress("Timing speech",12+int(20*(i+1)/len(scenes)))
         audio.append((scene,pcm,nframes,events))
         all_pcm.extend(pcm)
+    # Only open the EGL context after the speech worker has exited.
+    if three:
+        from stage import Stage
+        w,h=ow,oh
+        studio=Stage(w,h,preview=preview)
+        stack.callback(studio.close)
     if options.get("music"):
         # Original synthesized ambient score (not a sampled recording).
         for i,sample in enumerate(all_pcm):
@@ -306,7 +310,7 @@ def _render(script,options,folder,progress,stack):
     tmp=folder/"video.tmp.mp4"
     cmd=["ffmpeg","-nostdin","-y","-loglevel","error","-f","rawvideo","-pixel_format","rgb24",
          "-video_size",f"{w}x{h}","-framerate",str(fps),"-i","pipe:0","-i",str(wavpath),
-         "-vf",f"scale={ow}:{oh}:flags=lanczos","-c:v","libx264","-preset","veryfast","-threads","2",
+         "-filter_threads","1","-vf",f"scale={ow}:{oh}:flags=lanczos","-c:v","libx264","-preset","ultrafast" if preview else "veryfast","-threads","1" if preview else "2",
          "-pix_fmt","yuv420p","-c:a","aac","-b:a","128k","-movflags","+faststart","-shortest",str(tmp)]
     done=0
     with open(folder/"ffmpeg.log","wb") as log:

@@ -119,6 +119,15 @@ class EndpointTest(unittest.TestCase):
         self.assertEqual(response.status_code, 202)
         self.assertEqual(self.submit.call_args.args[-1]["visual"], "cpu")
 
+    def test_small_host_defaults_to_preview(self):
+        with patch.object(app, "SMALL_HOST", True):
+            self.client.post("/api/jobs", json={"script": "Hello", "visual": "3d"})
+            self.assertTrue(self.submit.call_args.args[-1]["preview"])
+            self.client.post("/api/jobs", json={"script": "Hello", "visual": "3d", "preview": False})
+            self.assertFalse(self.submit.call_args.args[-1]["preview"])
+            r = self.client.post("/api/jobs", json={"script": "Hello", "preview": "false"})
+            self.assertEqual(r.status_code, 400)
+
     def test_cast_validation(self):
         scene = dict(
             text="Hey!",
@@ -219,6 +228,14 @@ class RenderTest(unittest.TestCase):
             self.assertLess(
                 abs(float(streams["audio"]["duration"]) - float(streams["video"]["duration"])), 1 / 30
             )
+
+    def test_small_host_preview(self):
+        if "Hindi:female" not in providers.voice_paths():
+            self.skipTest("Run setup_hindi.py to check neural preview")
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, TOONFORGE_SMALL_HOST="1"):
+            result = engine.render("नमस्ते।", dict(OPTIONS, character="tiger", preview=True, neural=True), tmp)
+            self.assertEqual((result["resolution"], result["fps"]), ("360x640", 20))
+            self.assertEqual(sorted(p.name for p in Path(tmp).iterdir()), ["ffmpeg.log", "video.mp4"])
 
     def test_hindi_conversation(self):
         if not {"Hindi:male", "Hindi:female"} <= set(providers.voice_paths()):

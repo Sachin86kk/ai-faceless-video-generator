@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>ToonForge AI | Animation Studio</title><link rel="stylesheet" href="/static/studio.css"></head>
-<body><header><div class="brand"><span class="logo">T</span><div>ToonForge <b>AI</b><small>ANIMATION STUDIO</small></div></div><span class="chip">● Local studio</span></header>
+<body><header><div class="brand"><span class="logo">T</span><div>ToonForge <b>AI</b><small>ANIMATION STUDIO</small></div></div><span class="chip">● {{ "Cloud preview" if small_host else "Local studio" }}</span></header>
 <main><section class="hero"><span class="eyebrow">CREATE · DIRECT · EXPORT</span><h1>Give your story <em>a voice.</em></h1><p>Cast a character, direct the performance and export your animated short.</p></section>
 <div class="workspace"><form id="create"><div class="section-title"><span>01</span><h2>Story and direction</h2></div>
 <label for="script">Your content</label><textarea id="script" required maxlength="2200" placeholder="एक छोटे से गाँव में एक बच्चा रहता था। एक दिन वह जंगल में गया..."></textarea><div class="under"><button type="button" class="link" id="sample">Try a sample story</button><span id="count">0 / 2200</span></div>
@@ -9,7 +9,7 @@
 <label for="mode">Story mode</label><select id="mode"><option value="script">Use my script exactly</option><option value="ai" {% if not ai %}disabled{% endif %}>AI expand / storyboard (local Ollama)</option></select>
 <button type="button" class="secondary" id="plan">Build editable storyboard</button><div id="editor" hidden><div class="under"><strong>Scene timeline</strong><button type="button" class="link" id="addScene">+ Add scene</button></div><button type="button" class="link three-controls" id="matchAnimals">Match animals in my script</button><div id="timeline"></div><label>Quick edit command<input id="command" placeholder="slow voice / mute music / delete scene 2"></label><button type="button" id="applyCommand" class="secondary">Apply command</button><p id="commandStatus" class="fine"></p></div><div class="section-title"><span>02</span><h2>Cast and lighting</h2></div>
 <label>Visual engine<select id="gpu">
-<option value="3d">3D character studio · 30 fps</option>
+<option value="3d">3D character studio</option>
 <option value="cpu">Classic cartoon · 2D</option>
 <option value="gpu" {% if not gpu %}disabled{% endif %}>AI video · ComfyUI{% if not gpu %} (not connected){% endif %}</option>
 </select></label>
@@ -37,10 +37,12 @@
 <p id="voiceHint" class="fine"></p>
 <div id="recording" hidden>
 <label>Voice recording<input id="voiceFile" type="file" accept="audio/*"></label>
-<p class="fine">Use a clean recording of the exact lines above in speaking order. Up to 3 minutes, 25 MB. Only decoded speech is sent to this studio. The file is excluded from story history.</p>
+<p class="fine">Use a clean recording of the exact lines above in speaking order. Up to 3 minutes, 25 MB. Decoded speech goes to the studio server for rendering. The file is excluded from story history.</p>
 <audio controls id="listen" hidden></audio>
 </div>
 <div class="three-controls">
+<label class="under" for="quick"><strong>Quick preview · 20 fps</strong><input id="quick" type="checkbox" {% if small_host %}checked{% endif %}></label>
+<p class="fine">Quick preview uses smaller frames for a faster test. Switch it off for 720p at 30 fps. {% if small_host %}Try a short line first. Download your MP4 before the free server sleeps.{% endif %}</p>
 <label for="sync" class="under"><strong>Lip timing</strong><output id="delay">0 ms</output></label>
 <input id="sync" type="range" min="-250" max="250" step="10" value="0">
 <div class="under"><span>Earlier</span><button class="link" id="resetSync" type="button">Reset timing</button><span>Later</span></div>

@@ -318,6 +318,7 @@ form.addEventListener("submit", async (e) => {
       character: actor === "robot" ? "explorer" : actor,
       speaker: actor === "robot" ? "robot" : "hero",
       syncMs: Number($("sync").value),
+      preview: $("quick").checked,
       style: form.querySelector('input[name="style"]:checked').value,
       language: $("language").value,
       voice: $("voice").value,
@@ -391,6 +392,7 @@ function renderHistory() {
       const actor = s.speaker === "robot" ? "robot" : s.character;
       currentActor = catalog.includes(actor) ? actor : "buffalo";
       $("clearCast").click();
+      $("quick").checked = s.preview ?? $("quick").defaultChecked;
       $("sync").value = s.syncMs || 0;
       $("sync").oninput();
       $("neural").value = s.recorded
