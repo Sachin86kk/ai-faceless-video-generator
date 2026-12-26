@@ -3,3 +3,7 @@
 __pycache__
 renders
 .env
+
+voices/
+
+.ruff_cache/

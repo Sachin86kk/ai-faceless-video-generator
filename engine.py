@@ -1,18 +1,18 @@
-"""CPU animation and narration pipeline. Original vector art; no remote media."""
+"""Compose animation, dialogue and captions into one local MP4."""
 import array
-import bisect
 import math
 import os
 import re
 import subprocess
+from contextlib import ExitStack
 import sys
-import textwrap
 import urllib.request
 import json
 import wave
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
-from providers import narrate, generate_clip, clip_frames
+from providers import generate_clip, clip_frames
+from performance import RATE, dialogue, movement, viseme
 
 FPS = 20
 RATIOS = {"9:16": (360, 640, 720, 1280), "16:9": (640, 360, 1280, 720), "1:1": (480, 480, 720, 720)}
@@ -242,28 +242,21 @@ def apply_captions(im, scene, captions):
             d.text((w/2,top+7+i*step),line,font=f,fill="white",anchor="mt")
     return im
 
-def read_wav(path):
-    with wave.open(str(path),"rb") as f:
-        if f.getsampwidth()!=2 or f.getnchannels()!=1:
-            raise RuntimeError("Expected mono PCM narration.")
-        rate=f.getframerate()
-        pcm=array.array("h",f.readframes(f.getnframes()))
-    if sys.byteorder!="little": pcm.byteswap()
-    return rate,pcm
+def viseme_at(events, t):
+    if not events:
+        return ""
+    for start, phone in reversed(events):
+        if start<=t and phone not in ("ː","̃","ˈ","ˌ","ʰ"):
+            return viseme(phone)
+    return "closed"
 
-def viseme_at(events,t):
-    if not events: return ""
-    index=bisect.bisect_right(events,[t,chr(0x10ffff)])-1
-    if index<0: return "closed"
-    p=events[index][1].lower().strip()
-    if not p or p.startswith(("_","m","p","b","ʔ")): return "closed"
-    if any(v in p for v in ("u","o","ʊ","ɔ","w")): return "round"
-    if any(v in p for v in ("i","e","ɪ","ɛ","j")): return "wide"
-    if any(v in p for v in ("a","ɑ","æ","ə","ʌ","ɐ")): return "open"
-    if p.startswith(("f","v","s","z","ʃ","ʒ")): return "teeth"
-    return "wide"
 
 def render(script, options, folder, progress=lambda stage,pct: None):
+    with ExitStack() as stack:
+        return _render(script,options,folder,progress,stack)
+
+
+def _render(script,options,folder,progress,stack):
     folder=Path(folder).resolve()
     folder.mkdir(parents=True,exist_ok=True)
     progress("Planning scenes",8)
@@ -272,41 +265,21 @@ def render(script, options, folder, progress=lambda stage,pct: None):
         raise ValueError("Could not create a valid storyboard.")
     w,h,ow,oh=RATIOS[options["ratio"]]
     style=options["style"]
+    three=options.get("visual")=="3d"
+    fps=30 if three else FPS
+    if three:
+        from stage import Stage
+        w,h=ow,oh
+        studio=Stage(w,h)
+        stack.callback(studio.close)
+    rate=RATE
     audio=[]
     all_pcm=array.array("h")
-    rate=22050
-    for i,scene in enumerate(scenes):
-        progress("Creating narration",12+int(20*(i+1)/len(scenes)))
-        raw=folder/("voice"+str(i)+".wav")
-        normalized=folder/("pcm"+str(i)+".wav")
-        voice=VOICES[options["language"]]+("+f3" if options["voice"]=="female" else "+m3")
-        events=[]
-        timing=folder/("timing"+str(i)+".json")
-        # Use speech-engine phoneme events for approximate viseme timing.
-        if options.get("neural"):
-            narrate(scene["text"],options,raw)
-        else:
-            try:
-                subprocess.run([sys.executable,str(Path(__file__).with_name("speech.py")),voice,str(options["speed"]),str(raw),str(timing)],
-                               input=scene["text"].encode("utf-8"),check=True,stderr=subprocess.PIPE,timeout=45)
-                events=json.loads(timing.read_text())
-                timing.unlink()
-            except (OSError,ValueError,subprocess.SubprocessError):
-                subprocess.run(["espeak-ng","-v",voice,"-s",str(options["speed"]),"-g","4","-w",str(raw),"--stdin"],
-                               input=scene["text"].encode("utf-8"),check=True,stderr=subprocess.PIPE,timeout=45)
-        filters="highpass=f=75,lowpass=f=8500"
-        if options.get("neural"): filters+=",atempo="+str(options["speed"]/145)
-        run(["ffmpeg","-nostdin","-y","-loglevel","error","-i",str(raw),"-af",filters,"-ar",str(rate),"-ac","1","-c:a","pcm_s16le",str(normalized)])
-        _,pcm=read_wav(normalized)
-        pcm.extend([0]*int(rate*.55))
-        nframes=max(1,math.ceil(len(pcm)*FPS/rate))
-        samples=round(nframes*rate/FPS)
-        pcm.extend([0]*max(0,samples-len(pcm)))
+    progress("Matching narration to scenes",12)
+    for i,(scene,pcm,nframes,events) in enumerate(dialogue(scenes,options,folder,fps)):
+        progress("Timing speech",12+int(20*(i+1)/len(scenes)))
         audio.append((scene,pcm,nframes,events))
         all_pcm.extend(pcm)
-        raw.unlink(); normalized.unlink()
-    if len(all_pcm)/rate>180:
-        raise ValueError("Narration exceeds the 3-minute CPU render limit.")
     if options.get("music"):
         # Original synthesized ambient score (not a sampled recording).
         for i,sample in enumerate(all_pcm):
@@ -316,6 +289,7 @@ def render(script, options, folder, progress=lambda stage,pct: None):
             bed=120*envelope*(math.sin(2*math.pi*note*t)+.35*math.sin(4*math.pi*note*t))
             all_pcm[i]=max(-32768,min(32767,int(sample+bed)))
     wavpath=folder/"narration.wav"
+    stack.callback(wavpath.unlink,missing_ok=True)
     with wave.open(str(wavpath),"wb") as f:
         f.setnchannels(1);f.setsampwidth(2);f.setframerate(rate)
         if sys.byteorder!="little": all_pcm.byteswap()
@@ -331,7 +305,7 @@ def render(script, options, folder, progress=lambda stage,pct: None):
     output=folder/"video.mp4"
     tmp=folder/"video.tmp.mp4"
     cmd=["ffmpeg","-nostdin","-y","-loglevel","error","-f","rawvideo","-pixel_format","rgb24",
-         "-video_size",f"{w}x{h}","-framerate",str(FPS),"-i","pipe:0","-i",str(wavpath),
+         "-video_size",f"{w}x{h}","-framerate",str(fps),"-i","pipe:0","-i",str(wavpath),
          "-vf",f"scale={ow}:{oh}:flags=lanczos","-c:v","libx264","-preset","veryfast","-threads","2",
          "-pix_fmt","yuv420p","-c:a","aac","-b:a","128k","-movflags","+faststart","-shortest",str(tmp)]
     done=0
@@ -339,16 +313,33 @@ def render(script, options, folder, progress=lambda stage,pct: None):
         proc=subprocess.Popen(cmd,stdin=subprocess.PIPE,stdout=subprocess.DEVNULL,stderr=log)
         try:
             for index,(scene,pcm,nframes,events) in enumerate(audio):
-                frames=clip_frames(clips[index],w,h,FPS,nframes) if clips else None
+                frames=clip_frames(clips[index],w,h,fps,nframes) if clips else None
+                if three:
+                    scene=dict(scene)
+                    duration=nframes/fps
+                    if "cueMs" in scene:
+                        scene["_cue"]=scene["cueMs"]/1000
+                    elif any(word in scene["text"].lower() for word in ("जलाओ","light","नाच","dance")):
+                        active=[ts for ts,p in events if p.strip() and p not in ("^","$")]
+                        scene["_cue"]=active[int(.74*len(active))] if active else duration*.65
+                    poses=movement(pcm,events,fps,options.get("syncMs",0))
                 for j in range(nframes):
-                    start=j*rate//FPS; end=(j+1)*rate//FPS
-                    values=pcm[start:end:8]
-                    rms=math.sqrt(sum(v*v for v in values)/max(1,len(values)))/32768
-                    render_scene=dict(scene,_viseme=viseme_at(events,j/FPS))
-                    im=apply_captions(Image.frombytes("RGB",(w,h),next(frames)),scene,options["captions"]) if frames else frame(w,h,render_scene,j/FPS,rms,style,options["captions"],index,len(audio))
+                    if three:
+                        im=studio.draw(scene,scene.get("lighting",style),j/fps,done/fps,poses[j],
+                            scene.get("speaker",options.get("speaker","hero")),
+                            scene.get("character",options.get("character","buffalo")),index)
+                        if options["captions"]:
+                            im=apply_captions(im,scene,True)
+                    elif frames:
+                        im=apply_captions(Image.frombytes("RGB",(w,h),next(frames)),scene,options["captions"])
+                    else:
+                        values=pcm[j*rate//fps:(j+1)*rate//fps:8]
+                        rms=math.sqrt(sum(v*v for v in values)/max(1,len(values)))/32768
+                        render_scene=dict(scene,_viseme=viseme_at(events,j/fps))
+                        im=frame(w,h,render_scene,j/fps,rms,style,options["captions"],index,len(audio))
                     proc.stdin.write(im.tobytes())
                     done+=1
-                    if done%FPS==0:
+                    if done%fps==0:
                         progress("Animating and rendering",35+int(60*done/total))
             proc.stdin.close()
             if proc.wait(timeout=90)!=0:
@@ -361,4 +352,4 @@ def render(script, options, folder, progress=lambda stage,pct: None):
     tmp.replace(output)
     for clip in clips: clip.unlink(missing_ok=True)
     progress("Ready",100)
-    return {"scenes":scenes,"duration":round(total/FPS,2),"resolution":f"{ow}x{oh}"}
+    return {"scenes":scenes,"fps":fps,"duration":round(total/fps,2),"resolution":f"{ow}x{oh}"}

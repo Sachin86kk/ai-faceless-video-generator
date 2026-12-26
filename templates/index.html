@@ -1,16 +1,53 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>ToonForge AI | Animation Studio</title><link rel="stylesheet" href="/static/studio.css"></head>
-<body><header><div class="brand"><span class="logo">T</span><div>ToonForge <b>AI</b><small>ANIMATION STUDIO</small></div></div><span class="chip">● Free creator studio</span></header>
-<main><section class="hero"><span class="eyebrow">CREATE · DIRECT · EXPORT</span><h1>Make a story. <em>Direct every scene.</em></h1><p>Create original animated stories with editable scenes, custom narration pacing and watermark-free export.</p></section>
+<body><header><div class="brand"><span class="logo">T</span><div>ToonForge <b>AI</b><small>ANIMATION STUDIO</small></div></div><span class="chip">● Local studio</span></header>
+<main><section class="hero"><span class="eyebrow">CREATE · DIRECT · EXPORT</span><h1>Give your story <em>a voice.</em></h1><p>Cast a character, direct the performance and export your animated short.</p></section>
 <div class="workspace"><form id="create"><div class="section-title"><span>01</span><h2>Story and direction</h2></div>
 <label for="script">Your content</label><textarea id="script" required maxlength="2200" placeholder="एक छोटे से गाँव में एक बच्चा रहता था। एक दिन वह जंगल में गया..."></textarea><div class="under"><button type="button" class="link" id="sample">Try a sample story</button><span id="count">0 / 2200</span></div>
+<button id="ensemble" class="link three-controls" type="button">Try the Hindi animal cast →</button>
 <label for="mode">Story mode</label><select id="mode"><option value="script">Use my script exactly</option><option value="ai" {% if not ai %}disabled{% endif %}>AI expand / storyboard (local Ollama)</option></select>
-<button type="button" class="secondary" id="plan">Build editable storyboard</button><div id="editor" hidden><div class="under"><strong>Scene timeline</strong><button type="button" class="link" id="addScene">+ Add scene</button></div><div id="timeline"></div><label>Quick edit command<input id="command" placeholder="slow voice / mute music / delete scene 2"></label><button type="button" id="applyCommand" class="secondary">Apply command</button><p id="commandStatus" class="fine"></p></div><div class="section-title"><span>02</span><h2>Animation style</h2></div>
-<div class="styles"><label class="style"><input type="radio" name="style" value="storybook" checked><div class="art meadow"><i></i><b></b></div><strong>Storybook</strong><small>Soft 2D cartoon</small></label><label class="style"><input type="radio" name="style" value="comic"><div class="art comic"><i></i><b></b></div><strong>Comic</strong><small>Bold colors</small></label><label class="style"><input type="radio" name="style" value="night"><div class="art night"><i></i><b></b></div><strong>Night tale</strong><small>Moody palette</small></label></div>
-<div class="section-title"><span>03</span><h2>Voice and output</h2></div><div class="fields"><label>Language<select id="language"><option>Hindi</option><option>English</option><option>Hinglish</option></select></label><label>Narrator<select id="voice"><option value="female">Female</option><option value="male">Male</option></select></label><label>Format<select id="ratio"><option value="9:16">9:16 • Shorts / Reels</option><option value="16:9">16:9 • YouTube</option><option value="1:1">1:1 • Square</option></select></label><label>Voice speed<select id="speed"><option value="90">Very slow · 90</option><option value="105">Relaxed · 105</option><option value="115" selected>Storytelling · 115</option><option value="140">Normal · 140</option><option value="160">Fast · 160</option></select></label></div>
-<label>Visual engine<select id="gpu"><option value="cpu">CPU cartoon (no API key)</option><option value="gpu" {% if not gpu %}disabled{% endif %}>AI video (GPU worker{% if not gpu %} not connected{% endif %})</option></select></label><label>Speech engine<select id="neural"><option value="cpu">Offline synthetic voice</option><option value="neural" {% if not neural %}disabled{% endif %}>Neural Piper voice{% if not neural %} (not configured){% endif %}</option></select></label><div class="toggles"><label><input id="captions" type="checkbox" checked> Burned-in subtitles</label><label><input id="music" type="checkbox" checked> Original ambient score</label></div>
-<button id="generate" class="primary" type="submit">✦ Generate animated video</button><p class="fine">Duration follows narration. Phoneme-timed cartoon mouth shapes, slower speech and editable scenes. Free CPU mode uses synthetic narration; neural/GPU options require configured workers.</p></form>
-<aside><div class="section-title"><span>04</span><h2>Render studio</h2></div><div id="placeholder" class="preview"><div class="play">▶</div><h3>Your world awaits</h3><p>Your generated video will appear here.</p></div><video id="video" hidden controls playsinline preload="metadata"></video>
-<div id="job" hidden aria-live="polite"><div class="under"><strong id="stage">Queued</strong><span id="percent">0%</span></div><progress id="progress" max="100" value="0"></progress><p id="error" class="error"></p></div><a id="download" class="primary download" hidden>Download MP4 ↓</a><p id="meta" class="fine"></p><div id="scenes"></div><div class="note"><b>My saved stories</b><p>Saved on this browser. Videos must be downloaded before server expiry.</p><div id="history"></div></div><div class="note"><b>Original by design</b><p>Vector characters, backgrounds and synthesized music are created in the engine. Review content and rights before publishing.</p></div></aside></div></main>
-<footer>TOONFORGE / LOCAL-FIRST CREATOR TOOLS <span>V0.3 · DIRECTOR STUDIO</span></footer><script src="/static/studio.js" defer></script></body></html>
+<button type="button" class="secondary" id="plan">Build editable storyboard</button><div id="editor" hidden><div class="under"><strong>Scene timeline</strong><button type="button" class="link" id="addScene">+ Add scene</button></div><button type="button" class="link three-controls" id="matchAnimals">Match animals in my script</button><div id="timeline"></div><label>Quick edit command<input id="command" placeholder="slow voice / mute music / delete scene 2"></label><button type="button" id="applyCommand" class="secondary">Apply command</button><p id="commandStatus" class="fine"></p></div><div class="section-title"><span>02</span><h2>Cast and lighting</h2></div>
+<label>Visual engine<select id="gpu">
+<option value="3d">3D character studio · 30 fps</option>
+<option value="cpu">Classic cartoon · 2D</option>
+<option value="gpu" {% if not gpu %}disabled{% endif %}>AI video · ComfyUI{% if not gpu %} (not connected){% endif %}</option>
+</select></label>
+<div class="three-controls">
+<fieldset class="casting">
+<legend>Speaking character</legend>
+<script type="application/json" id="catalog">{{ animals.items()|list|tojson }}</script>
+<div class="searchrow">
+<input id="findActor" type="search" aria-label="Find a character" placeholder="Search animals · हाथी, tiger…">
+<select id="group" aria-label="Filter cast"><option value="">All characters</option></select>
+</div>
+<div class="under"><span id="found" aria-live="polite"></span><button type="button" class="link" id="clearCast">Reset filters</button></div>
+<div class="cast" id="actors"></div>
+<div class="under"><strong id="selectedActor">Tara · Buffalo</strong><button type="button" class="link" id="showCast">Show all</button></div>
+</fieldset>
+</div><label class="style-label">Color palette</label>
+<div class="styles"><label class="style"><input type="radio" name="style" value="storybook" checked><div class="art meadow"><i></i><b></b></div><strong>Storybook</strong><small>Daylight</small></label><label class="style"><input type="radio" name="style" value="comic"><div class="art comic"><i></i><b></b></div><strong>Comic</strong><small>Golden hour</small></label><label class="style"><input type="radio" name="style" value="night"><div class="art night"><i></i><b></b></div><strong>Night tale</strong><small>Moonlight</small></label></div>
+<div class="section-title"><span>03</span><h2>Voice and output</h2></div><div class="fields"><label>Language<select id="language"><option>Hindi</option><option>English</option><option>Hinglish</option></select></label><label>Narrator<select id="voice"><option value="female">Female</option><option value="male">Male</option></select></label><label>Format<select id="ratio"><option value="9:16">9:16 • Shorts / Reels</option><option value="16:9">16:9 • YouTube</option><option value="1:1">1:1 • Square</option></select></label><label>Voice speed<select id="speed"><option value="90">Very slow · 90</option><option value="105">Relaxed · 105</option><option value="115">Storytelling · 115</option><option value="140" selected>Normal · 140</option><option value="160">Fast · 160</option></select></label></div>
+<label class="select-row">Narration
+<select id="neural" data-voices='{{ voices|tojson }}'>
+<option value="neural">Neural voice · Piper</option>
+<option value="recording">Use my own voice track</option>
+<option value="cpu">Basic voice · eSpeak</option>
+</select></label>
+<p id="voiceHint" class="fine"></p>
+<div id="recording" hidden>
+<label>Voice recording<input id="voiceFile" type="file" accept="audio/*"></label>
+<p class="fine">Use a clean recording of the exact lines above in speaking order. Up to 3 minutes, 25 MB. Only decoded speech is sent to this studio. The file is excluded from story history.</p>
+<audio controls id="listen" hidden></audio>
+</div>
+<div class="three-controls">
+<label for="sync" class="under"><strong>Lip timing</strong><output id="delay">0 ms</output></label>
+<input id="sync" type="range" min="-250" max="250" step="10" value="0">
+<div class="under"><span>Earlier</span><button class="link" id="resetSync" type="button">Reset timing</button><span>Later</span></div>
+</div>
+<div class="toggles"><label><input id="captions" type="checkbox" checked> Burned-in subtitles</label><label><input id="music" type="checkbox" checked> Original ambient score</label></div>
+<button id="generate" class="primary" type="submit">✦ Generate animated video</button><p class="fine">3D matches lips and gestures to speech. A short test line helps you check timing before a long render. ComfyUI clips do not use the facial rig.</p></form>
+<aside><div class="section-title"><span>04</span><h2>Render studio</h2></div><div id="placeholder" class="preview"><img id="portrait" src="/static/buffalo.webp" alt="3D cast preview">
+<div id="largeAnimal" class="sprite" hidden></div><div class="slate"><span id="slateName">Tara</span><small id="slateFormat">3D · CAST PREVIEW</small></div></div><video id="video" hidden controls playsinline preload="metadata"></video>
+<div id="job" hidden aria-live="polite"><div class="under"><strong id="stage">Queued</strong><span id="percent">0%</span></div><progress id="progress" max="100" value="0"></progress><p id="error" class="error"></p></div><a id="download" class="primary download" hidden>Download MP4 ↓</a><p id="meta" class="fine"></p><div id="scenes"></div><div class="note"><b>My saved stories</b><p>Saved on this browser. Videos must be downloaded before server expiry.</p><div id="history"></div></div><div class="note"><b>Original by design</b><p>Characters and sets are generated locally. Check rights for any recording, voice model or script you use before publishing.</p></div></aside></div></main>
+<footer>TOONFORGE / LOCAL-FIRST CREATOR TOOLS <span>V0.4 · CHARACTER STUDIO</span></footer><script src="/static/studio.js" defer></script></body></html>

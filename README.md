@@ -1,43 +1,75 @@
-# ToonForge AI — CPU Animation Studio
+# ToonForge AI · 3D Character Studio
 
-A local-first content-to-video application. Write narration, select a style and generate a real MP4 with moving vector cartoon characters, themed scenery, synthetic speech, captions and an optional original synthesized score. No paid API is needed for Script mode.
+Create a voiced cartoon short from a script or a recording on your own machine. The browser starts in 3D mode. It includes 126 animal presets across nine groups, Dev and Mira as human performers, and Pip the robot. The cast is made from animated 3D meshes with expressive eyes, brows, articulated limbs, shadows and moving cameras. Related animals share parts of a rig. These are stylized characters.
 
-## Run
-Docker (recommended; includes fonts, FFmpeg and eSpeak NG):
+## Run on your computer
 
-    docker build -t toonforge .
-    docker run --rm -p 127.0.0.1:8000:8000 toonforge
+Install Docker, start it, and open a terminal in the directory containing the Dockerfile. For basic local speech or a recording, run the following commands.
 
-Open http://localhost:8000. For a native setup install Python 3.12, FFmpeg, eSpeak NG and Noto/DejaVu fonts; install requirements and run python app.py. Linux font paths are used by default.
+```sh
+docker build -t toonforge-3d .
+docker run --rm -p 127.0.0.1:8000:8000 toonforge-3d
+```
 
-## Optional AI storyboard
-Run Ollama separately on a trusted machine, pull qwen2.5:3b (or another compatible model), and set OLLAMA_URL to its reachable base URL plus optional OLLAMA_MODEL. The AI mode expands content into structured narration and scene themes. Script mode works without an LLM and preserves the provided words. Do not expose Ollama directly to the public internet.
+Open [the studio](http://127.0.0.1:8000). Select **Try the Hindi animal cast** to load five editable shots. This loads the scene directions and text. The voice you select supplies the sound. Choose **Use my own voice track** for natural delivery, or see the optional local models below. The basic eSpeak voice sounds robotic. The sample does not include a private voice or recording.
 
-## What V0.1 supports
-- Three original 2D palettes, six themed backgrounds plus meadow, procedural walking, gestures, blinking and audio-amplitude mouth movement.
-- English, Hindi and experimental Hinglish via offline eSpeak NG male/female variants. Robotic speech is expected; this is not neural narration or phoneme-accurate lip sync.
-- 9:16, 16:9, 1:1 MP4, 720p-class output (upscaled from vector raster frames), captions, synthesized ambient music.
-- Live job progress, scene list, in-browser preview and MP4 download.
-- Single render worker, bounded queue, max 2,200 input characters / 18 script scenes / 180 seconds of narration. Duration is based on speech.
-- No generative 3D animation, image/video diffusion, multi-character acting, persistent accounts or project history yet.
+For native Linux, install Python 3.12, FFmpeg with H.264 and AAC, eSpeak NG, DejaVu and Noto fonts including Devanagari, and Mesa with EGL and OpenGL 3.3. The Dockerfile lists Debian package names. In a virtual environment, run `python -m pip install -r requirements.txt`, then `python app.py`. A dedicated GPU is optional. Mesa software rendering can take several minutes for a short clip. Try one line first. The classic 2D mode works without EGL.
 
-## Hosting and security
-For public or private hosted deployment set a strong STUDIO_PASSWORD environment variable before starting the service; use HTTPS. HTTP Basic Auth accepts any username with that password. This is a single-owner studio, not a multi-tenant service. Never commit secrets. Use a single Gunicorn worker as jobs are in process memory; restarts lose job metadata. Successful/failed jobs expire after an hour when a new job is submitted. Use ephemeral disk or regularly clean renders after restarts. CPU rendering can be slow and free hosting may not provide sufficient resources. No hosting or paid GPU is provisioned by this repository.
+## Direct a scene
 
-## Tests
-    python -m unittest discover -s tests
-    RUN_RENDER_TEST=1 python -m unittest discover -s tests
+1. Paste the script. Choose Hindi, English or experimental Hinglish. Build the editable storyboard. Editing the main script resets the storyboard.
+2. Search by name or group in **Cast and lighting**. Try **elephant**, **haathi** or **हाथी**. The global character speaks on lines set to **default**.
+3. Use **Match animals in my script** to fill unassigned lines. The first recognized animal is the speaker. The second is the listener. For example, “हाथी ने शेर से कहा।” casts Elephant and Lion. This is name matching. Check ambiguous sentences and select roles manually as needed.
+4. In each line, select **On screen**, **Listener**, **Line voice**, setting, movement, light and camera. Pick **solo** to omit a listener. Use **pair** for a conversation or **close** to focus on the speaker. Walking uses wide framing. A recorded track already contains all speakers, so line voice is hidden.
+5. To direct Pip, choose it as the listener. Use “बत्ती जलाओ” or “light” to illuminate the antenna, and “नाच” or “dance” for a dance. **Robot cue** sets the start in seconds from that scene's beginning. Leave it blank for an estimate. Arbitrary props and actions aren't inferred from speech.
+6. Generate, preview and download the MP4. 3D exports run at 30 fps at 720×1280, 1280×720 or 720×720. Classic cartoons and optional ComfyUI clips run at 20 fps. Limits are 2,200 characters, 18 scenes and 180 seconds of output. Long dialogue is grouped to fit the scene limit.
 
-The optional integration test checks that FFmpeg produces both audio and video streams. Review captions, voice quality, generated story, and publishing rights before releasing videos. Original procedural assets do not guarantee absence of third-party claims on user content.
+## Voice and timing
 
-## Roadmap
-Neural Hindi/English narration, character reference assets and consistent multi-character scenes, GPU image-to-video provider, phoneme-based lip sync, editing timeline, persistent project storage, and optional publishing integration.
+**Your own recording** works in 3D script mode. Use a clear track in the same language and order as the script, including all lines. Choose a browser-decodable audio file such as WAV or MP3, up to 25 MB and 0.34–180 seconds. The browser decodes and mixes it to 24 kHz mono PCM. The studio aligns a phonetic guide to the track and chooses scene cuts near quiet frames. Input music, overlapping voices, mismatched text and noise reduce accuracy. No generated voice is mixed into the recording.
 
-## V0.2 optional providers and browser history
-Saved stories and settings persist in browser localStorage; rendered videos still expire. The GPU selector requires COMFY_URL, COMFY_WORKFLOW (absolute path to a tested API-format workflow JSON with __PROMPT__ and optional __SEED__ placeholders), and COMFY_VIDEO_NODE (output node ID). COMFY_TOKEN is optional. Configure a trusted GPU worker yourself; no model or GPU is bundled. GPU scenes are looped to match narration, not guaranteed character-consistent or lip-synced. Neural speech requires Piper installed on the app host and PIPER_MODELS JSON mapping language:voice to local ONNX models (with config files). Neither optional provider is enabled on free CPU hosting. Review model licenses and generated assets.
+**Optional Hindi Piper voices** require one model download during setup. Review both model cards before use, especially for monetized content. The cards describe CC BY-NC-SA 4.0 training data. Check the terms for the model and your intended use independently. See [Priyamvada](https://huggingface.co/rhasspy/piper-voices/blob/main/hi/hi_IN/priyamvada/medium/MODEL_CARD) and [Pratham](https://huggingface.co/rhasspy/piper-voices/blob/main/hi/hi_IN/pratham/medium/MODEL_CARD). For a recording, use audio you have permission to publish.
 
-## Story splitting fix
-Long dialogue-rich scripts are automatically grouped into at most 18 render scenes without removing words. The 2,200-character input limit and 180-second narration limit still apply.
+```sh
+docker build --build-arg HINDI_VOICES=1 -t toonforge-hindi .
+docker run --rm -p 127.0.0.1:8000:8000 toonforge-hindi
+```
 
-## V0.3 director studio
-Editable storyboard with reorder/delete/add, scene location and motion, limited quick commands (not an LLM), 90–160 WPM presets, longer scene pauses, 20 fps, story-triggered rain and magic effects, and eSpeak phoneme event to viseme mapping for speaking characters. Speech helper runs in a subprocess with CLI fallback; lip sync remains approximate and is not applied to GPU clips. Hindi neural models are not bundled; select a properly licensed model if monetizing. No full generative cinematic engine or stock media library is included on CPU hosting.
+For native installation run `python -m pip install onnx` and `python setup_hindi.py`. Restart the app. The installer verifies file hashes, then exposes the existing phoneme durations for these two specific models. You can set `TOONFORGE_VOICES` to a different directory or `PIPER_MODELS` to a JSON map such as `{"English:female":"/models/voice.onnx"}` with a neighboring .onnx.json config. The browser chooses neural speech when a matching model is available. Check the narrator for every line.
+
+**Lip timing** moves the performance by up to 250 ms earlier or later. Jaw, width, rounding, teeth, emphasis and gestures use the dialogue track before the optional ambient score is mixed. The frame count comes from the actual speech samples. Playback and speech share a clock. Mouth shapes are estimates, especially on uploaded audio and voices without phoneme alignment. For unsupported alignments the jaw uses loudness. Only the speaking performer mouths the line.
+
+## Storage and optional services
+
+- The last 15 scripts, scene choices and settings are kept in browser localStorage. You can remove individual entries. Audio uploads are excluded from that history. Select the recording again when reopening a story.
+- When self-hosting, the browser sends the script and any decoded audio to the host running this app. Local rendering writes `renders/<job-id>/video.mp4` and an encoder log on that host. Set `RENDER_DIR` to change this location. Temporary narration WAVs are removed after rendering. The MP4 contains the voice. Successful and failed jobs over one hour old are swept when another job is submitted. A restart loses the in-memory job index and may leave files on disk. Download your video before the container stops. Use a persistent volume if you want to keep the files. No cloud archive or social media upload runs automatically.
+- One worker renders, with up to three jobs running or queued. Keep one Gunicorn worker. Bind locally for personal use. Set a strong `STUDIO_PASSWORD` and use HTTPS on a hosted instance. Basic Auth accepts any username with that password. The studio is single-owner.
+- For optional story expansion, point `OLLAMA_URL` at a trusted Ollama server and optionally set `OLLAMA_MODEL` (default qwen2.5:3b). For ComfyUI, configure `COMFY_URL`, `COMFY_WORKFLOW` (absolute path to API-format JSON containing __PROMPT__ and optionally __SEED__) and `COMFY_VIDEO_NODE`. `COMFY_TOKEN` is optional. These services receive the relevant prompts when selected. ComfyUI clips loop to the narration and do not use the 3D rig.
+
+## Development and tests
+
+The API accepts `visual` set to `3d`, `cpu` or `gpu`. Older JSON clients default to 2D. The following request uses two speaking roles.
+
+```json
+{
+  "script": "नमस्ते! कैसे हो?",
+  "visual": "3d",
+  "language": "Hindi",
+  "music": false,
+  "scenes": [
+    {"text": "नमस्ते!", "theme": "forest", "character": "lion", "companion": "rabbit", "voice": "male", "shot": "pair"},
+    {"text": "कैसे हो?", "theme": "forest", "character": "rabbit", "companion": "lion", "voice": "female", "shot": "pair"}
+  ]
+}
+```
+
+Post JSON to `/api/jobs`, poll `/api/jobs/<id>` and download from `/api/jobs/<id>/video?download=1`. The recording route instead accepts a multipart `options` JSON field, a `pcm` file with raw signed 16-bit little-endian mono speech at 24 kHz and an `X-ToonForge` header set to `recording`.
+
+Edit `animals.py` to extend the preset catalog. Run `python make_cast.py` to regenerate previews from the rigs. `stage.py` and the GLSL files render meshes. `performance.py` drives the timing. For local tests run the following commands.
+
+```sh
+python -m unittest discover -s tests -v
+RUN_RENDER_TEST=1 python -m unittest discover -s tests -v
+```
+
+The second command exercises the full cast and MP4 encoding. The Hindi conversation test runs when both models are installed.
