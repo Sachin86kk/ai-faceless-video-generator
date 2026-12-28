@@ -267,7 +267,11 @@ def _render(script,options,folder,progress,stack):
     style=options["style"]
     three=options.get("visual")=="3d"
     preview=three and options.get("preview",False)
+    if preview and options.get("draft"):
+        w,h=(w//4*2,h//4*2)
     fps=30 if three and not preview else FPS
+    if preview and options.get("draft"):
+        fps=12
     if preview:
         ow,oh=w,h
     rate=RATE
@@ -343,8 +347,8 @@ def _render(script,options,folder,progress,stack):
                         im=frame(w,h,render_scene,j/fps,rms,style,options["captions"],index,len(audio))
                     proc.stdin.write(im.tobytes())
                     done+=1
-                    if done%fps==0:
-                        progress("Animating and rendering",35+int(60*done/total))
+                    if done == 1 or done % max(1,fps//4)==0:
+                        progress(f"Rendering frame {done} of {total}",35+int(60*done/total))
             proc.stdin.close()
             if proc.wait(timeout=90)!=0:
                 raise RuntimeError("FFmpeg encoding failed.")

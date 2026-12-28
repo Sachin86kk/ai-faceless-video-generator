@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>ToonForge AI | Animation Studio</title><link rel="stylesheet" href="/static/studio.css"></head>
-<body><header><div class="brand"><span class="logo">T</span><div>ToonForge <b>AI</b><small>ANIMATION STUDIO</small></div></div><span class="chip">● {{ "Cloud preview" if small_host else "Local studio" }}</span></header>
+<body><header><a href="/" style="color:inherit">← Cutroom</a><div class="brand"><span class="logo">T</span><div>ToonForge <b>AI</b><small>ANIMATION STUDIO</small></div></div><span class="chip">● {{ "Cloud preview" if small_host else "Local studio" }}</span></header>
 <main><section class="hero"><span class="eyebrow">CREATE · DIRECT · EXPORT</span><h1>Give your story <em>a voice.</em></h1><p>Cast a character, direct the performance and export your animated short.</p></section>
 <div class="workspace"><form id="create"><div class="section-title"><span>01</span><h2>Story and direction</h2></div>
 <label for="script">Your content</label><textarea id="script" required maxlength="2200" placeholder="एक छोटे से गाँव में एक बच्चा रहता था। एक दिन वह जंगल में गया..."></textarea><div class="under"><button type="button" class="link" id="sample">Try a sample story</button><span id="count">0 / 2200</span></div>
@@ -42,7 +42,7 @@
 </div>
 <div class="three-controls">
 <label class="under" for="quick"><strong>Quick preview · 20 fps</strong><input id="quick" type="checkbox" {% if small_host %}checked{% endif %}></label>
-<p class="fine">Quick preview uses smaller frames for a faster test. Switch it off for 720p at 30 fps. {% if small_host %}Try a short line first. Download your MP4 before the free server sleeps.{% endif %}</p>
+<label class="under">Fast draft · half size, 12 fps<input type="checkbox" id="draft" {% if small_host %}checked{% endif %}></label><p class="fine">Quick preview uses smaller frames for a faster test. Switch it off for 720p at 30 fps. {% if small_host %}Try a short line first. Download your MP4 before the free server sleeps.{% endif %}</p>
 <label for="sync" class="under"><strong>Lip timing</strong><output id="delay">0 ms</output></label>
 <input id="sync" type="range" min="-250" max="250" step="10" value="0">
 <div class="under"><span>Earlier</span><button class="link" id="resetSync" type="button">Reset timing</button><span>Later</span></div>
@@ -51,5 +51,5 @@
 <button id="generate" class="primary" type="submit">✦ Generate animated video</button><p class="fine">3D matches lips and gestures to speech. A short test line helps you check timing before a long render. ComfyUI clips do not use the facial rig.</p></form>
 <aside><div class="section-title"><span>04</span><h2>Render studio</h2></div><div id="placeholder" class="preview"><img id="portrait" src="/static/buffalo.webp" alt="3D cast preview">
 <div id="largeAnimal" class="sprite" hidden></div><div class="slate"><span id="slateName">Tara</span><small id="slateFormat">3D · CAST PREVIEW</small></div></div><video id="video" hidden controls playsinline preload="metadata"></video>
-<div id="job" hidden aria-live="polite"><div class="under"><strong id="stage">Queued</strong><span id="percent">0%</span></div><progress id="progress" max="100" value="0"></progress><p id="error" class="error"></p></div><a id="download" class="primary download" hidden>Download MP4 ↓</a><p id="meta" class="fine"></p><div id="scenes"></div><div class="note"><b>My saved stories</b><p>Saved on this browser. Videos must be downloaded before server expiry.</p><div id="history"></div></div><div class="note"><b>Original by design</b><p>Characters and sets are generated locally. Check rights for any recording, voice model or script you use before publishing.</p></div></aside></div></main>
+<div id="job" hidden aria-live="polite"><div class="under"><strong id="stage">Queued</strong><span id="percent">0%</span></div><p id="estimate" class="fine"></p><progress id="progress" max="100" value="0"></progress><p id="error" class="error"></p></div><a id="download" class="primary download" hidden>Download MP4 ↓</a><p id="meta" class="fine"></p><a id="remix" hidden class="secondary">Edit in Cutroom →</a><div id="scenes"></div><div class="note"><b>My saved stories</b><p>Saved on this browser. Videos must be downloaded before server expiry.</p><div id="history"></div></div><div class="note"><b>Original by design</b><p>Characters and sets are generated locally. Check rights for any recording, voice model or script you use before publishing.</p></div></aside></div></main>
 <footer>TOONFORGE / LOCAL-FIRST CREATOR TOOLS <span>V0.4 · CHARACTER STUDIO</span></footer><script src="/static/studio.js" defer></script></body></html>

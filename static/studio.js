@@ -245,7 +245,18 @@ function showError(message) {
   $("error").textContent = message;
   button.disabled = false;
 }
+let firstFrame;
 function display(job) {
+  const frames = /Rendering frame (\d+) of (\d+)/.exec(job.stage);
+  $("estimate").textContent = "";
+  if (frames) {
+    const n = Number(frames[1]), total = Number(frames[2]);
+    firstFrame ??= { n, time: Date.now() };
+    if(n > firstFrame.n + 5) {
+      const eta = (Date.now()-firstFrame.time)*(total-n)/(n-firstFrame.n);
+      $("estimate").textContent = eta > 60000 ? "About " + Math.ceil(eta/60000) + " min left at this speed" : "Under a minute of frames left at this speed";
+    }
+  }
   $("stage").textContent = job.stage;
   $("percent").textContent = job.progress + "%";
   $("progress").value = job.progress;
@@ -255,6 +266,8 @@ function display(job) {
   }
   if (job.state === "ready") {
     video.src = job.video;
+    $("remix").href = "/?clip=" + job.video.split("/")[3];
+    $("remix").hidden = false;
     video.hidden = false;
     $("placeholder").hidden = true;
     download.href = job.video + "?download=1";
@@ -284,7 +297,7 @@ async function poll(id) {
     try {
       const job = await json("/api/jobs/" + id);
       failures = 0;
-      if (display(job)) return;
+      if (display(job)) {try {sessionStorage.removeItem("renderId")} catch {} return;}
     } catch (e) {
       if (++failures >= 5) {
         showError(e.message);
@@ -297,7 +310,7 @@ async function poll(id) {
 form.addEventListener("submit", async (e) => {
   e.preventDefault();
   button.disabled = true;
-  video.pause();
+  firstFrame = null; $("remix").hidden = true; video.pause();
   video.removeAttribute("src");
   video.load();
   video.hidden = true;
@@ -318,7 +331,7 @@ form.addEventListener("submit", async (e) => {
       character: actor === "robot" ? "explorer" : actor,
       speaker: actor === "robot" ? "robot" : "hero",
       syncMs: Number($("sync").value),
-      preview: $("quick").checked,
+      preview: $("quick").checked, draft: $("draft").checked,
       style: form.querySelector('input[name="style"]:checked').value,
       language: $("language").value,
       voice: $("voice").value,
@@ -344,6 +357,7 @@ form.addEventListener("submit", async (e) => {
           body: JSON.stringify(payload),
         };
     const job = await json("/api/jobs", options);
+    try {sessionStorage.setItem("renderId",job.id)} catch {}
     saveStory({ ...payload, recorded });
     await poll(job.id);
   } catch (e) {
@@ -718,3 +732,12 @@ $("ensemble").onclick = () => {
   $("commandStatus").textContent =
     "Five editable shots. Pick a voice or add your reading of the script. Set robot cues for your recording if needed.";
 };
+
+$("quick").onchange=()=>{$("draft").disabled=!$("quick").checked};
+$("quick").onchange();
+try {
+ const lines=sessionStorage.getItem("castScript");
+ if(lines){script.value=lines;count();sessionStorage.removeItem("castScript")}
+ const id=sessionStorage.getItem("renderId");
+ if(/^[a-f0-9]{32}$/.test(id)){button.disabled=true;$("job").hidden=false;poll(id)}
+} catch {}

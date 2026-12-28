@@ -1,6 +1,6 @@
-# ToonForge AI · 3D Character Studio
+# ToonForge AI · Cutroom and 3D Character Studio
 
-Create a voiced cartoon short from a script or a recording on your own machine. The browser starts in 3D mode. It includes 126 animal presets across nine groups, Dev and Mira as human performers, and Pip the robot. The cast is made from animated 3D meshes with expressive eyes, brows, articulated limbs, shadows and moving cameras. Related animals share parts of a rig. These are stylized characters.
+Create a voiced cartoon short from a script or a recording on your own machine. Open /characters to direct a 3D performance. It includes 126 animal presets across nine groups, Dev and Mira as human performers, and Pip the robot. The cast is made from animated 3D meshes with expressive eyes, brows, articulated limbs, shadows and moving cameras. Related animals share parts of a rig. These are stylized characters.
 
 ## Run on your computer
 
@@ -11,7 +11,7 @@ docker build -t toonforge-3d .
 docker run --rm -p 127.0.0.1:8000:8000 toonforge-3d
 ```
 
-Open [the studio](http://127.0.0.1:8000). Select **Try the Hindi animal cast** to load five editable shots. This loads the scene directions and text. The voice you select supplies the sound. Choose **Use my own voice track** for natural delivery, or see the optional local models below. The basic eSpeak voice sounds robotic. The sample does not include a private voice or recording.
+Open [the studio](http://127.0.0.1:8000/characters). Select **Try the Hindi animal cast** to load five editable shots. This loads the scene directions and text. The voice you select supplies the sound. Choose **Use my own voice track** for natural delivery, or see the optional local models below. The basic eSpeak voice sounds robotic. The sample does not include a private voice or recording.
 
 For native Linux, install Python 3.12, FFmpeg with H.264 and AAC, eSpeak NG, DejaVu and Noto fonts including Devanagari, and Mesa with EGL and OpenGL 3.3. The Dockerfile lists Debian package names. In a virtual environment, run `python -m pip install -r requirements.txt`, then `python app.py`. A dedicated GPU is optional. Mesa software rendering can take several minutes for a short clip. Try one line first. The classic 2D mode works without EGL.
 
@@ -77,3 +77,11 @@ The second command exercises the full cast and MP4 encoding. The Hindi conversat
 ## Small web hosts
 
 Set `TOONFORGE_SMALL_HOST=1` and `LP_NUM_THREADS=1` on memory-limited servers. This uses one isolated process per neural line, releases model memory before 3D rendering and enables **Quick preview** by default. Quick preview renders at 20 fps in 360×640, 640×360 or 480×480. Turn the checkbox off for the standard 30 fps 3D output. Start with one line, especially on a shared CPU. The API also accepts a boolean `preview` option. Use the Docker build argument `HINDI_VOICES=1` if both Hindi models should be installed. Set `STUDIO_PASSWORD` as a private runtime environment variable before exposing a hosted studio. Use any username when prompted.
+
+## Cutroom
+
+Open `/` for the browser editor. Build a sequence from up to 40 lines, or import photos and short clips. Script mode maps keywords to five procedural animated backdrops. Choose AI shot for model-generated footage. Uploaded timeline media and microphone takes remain in browser memory. Narrate caption sends the selected line to the Flask speech endpoint. Export in a visible tab before navigation. MediaRecorder uses MP4 where supported or WebM otherwise. Browser exports run in real time and can drop frames on slow devices. Keep the original 3D MP4 for full-quality playback.
+
+For optional paid Wan generation, configure `STUDIO_PASSWORD` and `FAL_KEY` as private server variables. Only enable this on a trusted private instance. Anyone with studio access can use your provider balance. Set provider spending limits first. Each confirmed shot sends the prompt and optional resized JPEG to fal.ai. The provider receives and hosts the resulting clip under its own retention policy. Check your provider history before resubmitting a timed-out job. No key is needed for the browser or character editors.
+
+Run `TEST_EGL=1 python -m unittest discover -s tests` on a host with Mesa EGL and FFmpeg for the draft encoding test.

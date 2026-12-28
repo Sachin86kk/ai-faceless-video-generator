@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cutroom · ToonForge AI</title><link rel="stylesheet" href="/static/desk.css"></head>
+<body>
+<header><div class="logo"><i>▶</i> ToonForge <sup>AI</sup></div><nav><b>Cutroom</b><a href="/characters">3D studio →</a></nav><button id="export">Export video ↑</button></header>
+<main><section class="top"><div><small>01 / EDITING DESK</small><h1>Cutroom<span>.</span></h1></div><div class="row"><button id="srt">↓ SRT</button><select aria-label="Canvas format" id="ratio"><option>16:9</option><option>9:16</option><option>1:1</option></select></div></section>
+<div class="grid">
+<section class="panel"><div class="tabs"><button data-pane="story" class="active">Script</button><button data-pane="ai">AI shot</button><button data-pane="sound">Audio</button></div>
+<div id="story">
+<label for="lines">Write your script</label>
+<textarea id="lines" maxlength="2200" placeholder="One line per shot. Try a city, mountain, sea or space scene…">The mountains wake.&#10;The city hums.&#10;And the stars take over.</textarea>
+<div class="row examples"><button id="travel">Travel</button><button id="ad">Product ad</button><button id="hindi">हिन्दी</button></div>
+<button id="build" class="solid">Build motion scenes →</button>
+<p>One illustrated scene per line. Replaces the timeline. Use AI shot for custom footage.</p>
+<button id="cast">Send script to 3D studio →</button>
+</div>
+<div id="ai" hidden>
+<label for="prompt">Describe the shot</label><textarea id="prompt" maxlength="1600" placeholder="A glass train crossing a desert at dawn, side tracking shot…"></textarea>
+<select id="look" aria-label="AI look"><option>Cinematic</option><option>Clay animation</option><option>Documentary</option><option>Product macro</option><option>3D illustration</option></select>
+<label>Optional starting image<input id="ref" type="file" accept="image/jpeg,image/png,image/webp"></label>
+{% if wan %}<label><input type="checkbox" id="consent"> Send this prompt and optional image to fal.ai for one paid Wan 2.2 shot.</label><button id="wan" class="solid">Generate AI clip</button>{% else %}<p>Wan 2.2 is offline. Connect FAL_KEY in the protected server environment for paid text or image generation. Script graphics, uploads and 3D work without it.</p>{% endif %}
+<a id="raw" hidden target="_blank" rel="noopener">Open original clip →</a><p id="queue" role="status"></p>
+</div>
+<div id="sound" hidden><label>Voice for selected shot<select id="lang"><option>Hindi</option><option>English</option></select></label><div class="row"><select id="actor" aria-label="Voice"><option value="female">Female</option><option value="male">Male</option></select><select id="pace" aria-label="Pace"><option value="140">Normal</option><option value="115">Slow</option><option value="165">Fast</option></select></div>
+<p>Hindi uses {{ 'Piper' if 'Hindi:female' in voices else 'eSpeak' }}. English uses eSpeak. Only the selected caption goes to your studio server.</p>
+<button id="speak" class="solid">Narrate caption</button><button id="mic">Record voice</button><button id="mute">Remove voice</button>
+<label>Project soundtrack<input type="file" id="track" accept="audio/*"></label><label>Track volume<input type="range" id="volume" min="0" max="100" value="22"></label><button id="clear">Clear track</button></div>
+</section>
+<section class="monitor"><div class="screen"><canvas id="view" width="1280" height="720"></canvas></div><div class="transport"><button id="play" aria-label="Play or pause">▶</button><input type="range" id="seek" min="0" max="12" step=".01" value="0" aria-label="Playhead"><output id="clock"></output></div></section>
+</div>
+<section class="timeline"><div class="between"><small>02 / SHOT SEQUENCE</small><div class="row"><button id="new">＋ Scene</button><button id="import">＋ Photo / Video</button><input hidden type="file" accept="image/*,video/*" multiple id="files"></div></div>
+<div id="strip"></div>
+<div class="controls">
+<label>Caption<input id="caption" maxlength="450"></label>
+<label>Seconds<input id="duration" type="number" min=".5" max="180" step=".1"></label>
+<label>Artwork<select id="theme"><option>Alpine</option><option>Metro</option><option>Orbit</option><option>Sea</option><option>Bloom</option></select></label>
+<label>Motion<select id="move"><option>Push in</option><option>Pull out</option><option>Still</option></select></label>
+<label>Color<select id="tint"><option>Original</option><option>Mono</option><option>Warm</option><option>Vivid</option></select></label>
+<label>Text<select id="position"><option>Bottom</option><option>Center</option><option>Top</option><option>Off</option></select></label>
+</div>
+<div class="between"><div class="row"><button id="left" aria-label="Move left">←</button><button id="right" aria-label="Move right">→</button><button id="split">Split</button><button id="copy">Duplicate</button><button id="del">Delete</button></div><label id="clip" hidden>Trim start (s)<input type="number" min="0" step=".1" id="trim"></label><label id="silent" hidden><input type="checkbox" id="muted"> Mute clip</label></div>
+<p>Edits stay in this tab. Export before leaving. Keep this page visible during export.</p></section>
+</main><div id="notice" hidden role="status"></div><dialog id="done"><h2>Your cut is ready.</h2><video playsinline controls id="result"></video><div class="between"><button id="close">Back to edit</button><a id="save">Download ↓</a></div></dialog>
+<script src="/static/desk.js" defer></script></body></html>

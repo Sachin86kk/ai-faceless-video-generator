@@ -8,12 +8,14 @@ import uuid
 from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor
 from flask import Flask, abort, jsonify, render_template, request, send_file
+from creative import creative
 from engine import render, plan_script, STYLES, RATIOS, VOICES
 from providers import voice_paths, gpu_available
 from performance import RATE, MAX_SECONDS
 import json
 
 app = Flask(__name__)
+app.register_blueprint(creative)
 JSON_LIMIT = 24 * 1024
 VOICE_LIMIT = RATE * MAX_SECONDS * 2
 app.config["MAX_CONTENT_LENGTH"] = VOICE_LIMIT + JSON_LIMIT + 8192
@@ -47,7 +49,7 @@ def protect():
         if request.headers.get("X-ToonForge") != "recording":
             return jsonify(error="Submit recorded audio through the studio."), 415
         return
-    request.max_content_length = JSON_LIMIT
+    request.max_content_length = 2100000 if request.endpoint == "creative.shot" else JSON_LIMIT
     if request.method == "POST" and not request.is_json:
         return jsonify(error="JSON request required."), 415
 
@@ -60,7 +62,7 @@ def headers(response):
     return response
 
 
-@app.get("/")
+@app.get("/characters")
 def home():
     return render_template(
         "index.html",
@@ -76,6 +78,7 @@ def home():
 def health():
     ready = all(shutil.which(name) for name in ("ffmpeg", "espeak-ng"))
     return jsonify(
+        studio="cutroom-1",
         status="ok" if ready else "missing dependencies",
         engine="cpu-vector",
         visuals=["cpu", "3d"],
@@ -181,6 +184,7 @@ def create():
         return jsonify(error="Voice speed must be 85–170."), 400
     if any(type(options[k]) is not bool for k in ("captions", "music", "ai", "neural", "gpu")):
         return jsonify(error="Invalid toggle."), 400
+    options["draft"] = data.get("draft") is True and options["preview"]
     options["visual"] = data.get("visual", "gpu" if options["gpu"] else "cpu")
     if options["visual"] not in ("cpu", "3d", "gpu") or (options["gpu"] and options["visual"] != "gpu"):
         return jsonify(error="Invalid visual mode."), 400
