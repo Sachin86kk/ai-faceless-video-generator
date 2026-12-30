@@ -432,7 +432,7 @@ $("hindi").onclick = () =>
 $("cast").onclick = () => {
   try {
     sessionStorage.setItem("castScript", $("lines").value);
-    location.href = "/characters";
+    openDirector(true);
   } catch {
     notice("Enable browser storage to transfer the script.");
   }
@@ -876,3 +876,27 @@ $("mic").onclick = async () => {
     $("mic").disabled = false;
   }
 };
+
+function openDirector(transfer=false){
+ stop();
+ const frame=$("director");
+ if(!frame.hasAttribute("src")) frame.src="/characters?embedded=1";
+ else if(transfer) frame.contentWindow.postMessage({type:"script",text:$("lines").value},location.origin);
+ document.querySelector("main").hidden=true;
+ $("stagePanel").hidden=false;
+ $("switch3d").textContent="Back to Cutroom";
+ $("export").hidden=true;
+}
+function closeDirector(){
+ $("stagePanel").hidden=true; document.querySelector("main").hidden=false;
+ $("switch3d").textContent="3D studio"; $("export").hidden=false;
+}
+$("switch3d").onclick=()=>$("stagePanel").hidden?openDirector():closeDirector();
+window.addEventListener("message",async event=>{
+ if(event.origin!==location.origin||event.source!==$("director").contentWindow)return;
+ if(event.data?.type==="resize")$("director").style.height=Math.max(650,Number(event.data.height)||650)+"px";
+ if(event.data?.type==="back")closeDirector();
+ if(event.data?.type==="clip" && /^[a-f0-9]{32}$/.test(event.data.id)){
+ try{const shot=await importClip("/api/jobs/"+event.data.id+"/video");closeDirector();add(shot)}catch(e){notice(e.message)}
+ }
+});

@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Cutroom · ToonForge AI</title><link rel="stylesheet" href="/static/desk.css"></head>
 <body>
-<header><div class="logo"><i>▶</i> ToonForge <sup>AI</sup></div><nav><b>Cutroom</b><a href="/characters">3D studio →</a></nav><button id="export">Export video ↑</button></header>
+<header><div class="logo"><i>▶</i> ToonForge <sup>AI</sup></div><nav><b>Cutroom</b><button id="switch3d">3D studio</button></nav><button id="export">Export video ↑</button></header>
 <main><section class="top"><div><small>01 / EDITING DESK</small><h1>Cutroom<span>.</span></h1></div><div class="row"><button id="srt">↓ SRT</button><select aria-label="Canvas format" id="ratio"><option>16:9</option><option>9:16</option><option>1:1</option></select></div></section>
 <div class="grid">
 <section class="panel"><div class="tabs"><button data-pane="story" class="active">Script</button><button data-pane="ai">AI shot</button><button data-pane="sound">Audio</button></div>
@@ -41,4 +41,4 @@
 <div class="between"><div class="row"><button id="left" aria-label="Move left">←</button><button id="right" aria-label="Move right">→</button><button id="split">Split</button><button id="copy">Duplicate</button><button id="del">Delete</button></div><label id="clip" hidden>Trim start (s)<input type="number" min="0" step=".1" id="trim"></label><label id="silent" hidden><input type="checkbox" id="muted"> Mute clip</label></div>
 <p>Edits stay in this tab. Export before leaving. Keep this page visible during export.</p></section>
 </main><div id="notice" hidden role="status"></div><dialog id="done"><h2>Your cut is ready.</h2><video playsinline controls id="result"></video><div class="between"><button id="close">Back to edit</button><a id="save">Download ↓</a></div></dialog>
-<script src="/static/desk.js" defer></script></body></html>
+<section id="stagePanel" hidden><iframe title="3D character director" id="director"></iframe></section><script src="/static/desk.js" defer></script></body></html>

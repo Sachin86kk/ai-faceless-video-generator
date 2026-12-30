@@ -20,7 +20,7 @@ JSON_LIMIT = 24 * 1024
 VOICE_LIMIT = RATE * MAX_SECONDS * 2
 app.config["MAX_CONTENT_LENGTH"] = VOICE_LIMIT + JSON_LIMIT + 8192
 app.config["MAX_FORM_PARTS"] = 2
-CHARACTERS = (*ANIMALS, "guide", "explorer")
+CHARACTERS = (*ANIMALS, "guide", "explorer", "cup", "kettle")
 COMPANIONS = (*CHARACTERS, "auto", "solo", "robot")
 SPEAKERS = ("hero", "robot")
 SHOTS = ("auto", "close", "wide", "pair")
@@ -78,7 +78,7 @@ def home():
 def health():
     ready = all(shutil.which(name) for name in ("ffmpeg", "espeak-ng"))
     return jsonify(
-        studio="cutroom-1",
+        studio="cutroom-dialogue-2",
         status="ok" if ready else "missing dependencies",
         engine="cpu-vector",
         visuals=["cpu", "3d"],

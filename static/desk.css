@@ -350,3 +350,5 @@ video {
     aspect-ratio: 4/5;
   }
 }
+
+#director{width:100%;min-height:100vh;border:0;display:block} #switch3d{background:transparent}

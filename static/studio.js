@@ -533,14 +533,14 @@ function addScene(s) {
   picker(
     extra,
     "On screen",
-    ["default", ...Object.keys(names)],
+    ["default", "cup","kettle", ...Object.keys(names)],
     s.speaker === "robot" ? "robot" : s.character || "default",
     "actor",
   );
   picker(
     extra,
     "Listener",
-    ["auto", "solo", ...catalog],
+    ["auto", "solo", "cup","kettle", ...catalog],
     s.companion || "auto",
     "companion",
   );
@@ -741,3 +741,34 @@ try {
  const id=sessionStorage.getItem("renderId");
  if(/^[a-f0-9]{32}$/.test(id)){button.disabled=true;$("job").hidden=false;poll(id)}
 } catch {}
+
+$("duet").onclick=()=>{
+ const lines=["किसने कहा कि मैं खाली हूँ?","तो फिर तुम्हारे अंदर क्या है?","तुम्हारी चाय के लिए जगह!"];
+ script.value=lines.join(" "); count(); clearEditor();
+ $("gpu").value="3d"; $("language").value="Hindi"; $("ratio").value="9:16"; $("mode").value="script"; $("music").checked=false;
+ lines.forEach((text,i)=>addScene({text,character:i===1?"kettle":"cup",companion:i===1?"cup":"kettle",shot:i===2?"close":"pair",theme:"village",lighting:"comic",action:"talk",voice:i===1?"male":"female"}));
+ $("editor").hidden=false;
+};
+if(window.parent!==window){
+ const send=data=>parent.postMessage(data,location.origin);
+ document.body.classList.add("embedded");
+ new ResizeObserver(()=>send({type:"resize",height:document.body.offsetHeight+4})).observe(document.body);
+ $("remix").onclick=e=>{e.preventDefault();send({type:"clip",id:new URL($("remix").href).searchParams.get("clip")})};
+ window.addEventListener("message",e=>{if(e.origin===location.origin&&e.source===parent&&e.data?.type==="script"){script.value=e.data.text;count();clearEditor()}});
+}
+
+
+function buildNamedDialogue(){
+ const lines=script.value.trim().split(/\n+/).map(line=>/^([^:：]{1,30})[:：]\s*(.+)$/.exec(line.trim()));
+ if(!lines.length||lines.length>18||lines.some(line=>!line))return false;
+ const castNames=new Map([["कप","cup"],["केतली","kettle"],["cup","cup"],["kettle","kettle"],["मीरा","explorer"],["देव","guide"]]);
+ const actors=lines.map(line=>{const key=line[1].trim().toLowerCase();return castNames.get(key)||mentioned(key)[0]||(["guide","explorer","robot"].includes(key)?key:null)});
+ if(actors.some(actor=>!actor))return false;
+ const cast=[...new Set(actors)];
+ if(cast.length>2)return false;
+ clearEditor(); $("gpu").value="3d"; $("mode").value="script";
+ lines.forEach((line,i)=>{const actor=actors[i],other=cast.find(name=>name!==actor)||"solo";
+ addScene({text:line[2],character:actor==="robot"?"guide":actor,speaker:actor==="robot"?"robot":"hero",companion:other,theme:"village",action:"talk",shot:i%3===2?"close":"pair",voice:actor===cast[0]?"female":"male",lighting:"comic"})});
+ $("editor").hidden=false;return true;
+}
+$("plan").addEventListener("click",event=>{if(buildNamedDialogue()){event.preventDefault();event.stopImmediatePropagation()}},true);

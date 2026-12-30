@@ -583,6 +583,25 @@ def perform(stage, world, scene, style, t, clock, beat, loud, speaker, hero, ind
         # The listener has an independent blink cycle and softer reactions.
         blink_now = max(0, 1 - abs((clock + 0.98) % 3.49 - 1.83) / 0.125) if watching else blink
         start = len(world.items)
+        if kind in ("cup","kettle"):
+            enamel = "eeb65e" if kind == "cup" else "47a799"
+            face.ball((0,-.14,0),(.78,.84,.70),enamel,power=.70)
+            face.ball((0,.58,0),(.76,.08,.65),"ffdda1")
+            if kind == "cup":
+                face.ball((0,.61,0),(.65,.06,.55),"61392c")
+            else:
+                face.ball((0,.64,0),(.68,.17,.57),enamel)
+                face.ball((0,.84,0),.12,"553d38")
+                face.link((-.51,-.21,0),(-1.12,.32,0),.18,enamel)
+            for i in range(12):
+                a,b=(i*pi/12,(i+1)*pi/12)
+                face.link((.65+.51*sin(a),.39*cos(a),0),(.65+.51*sin(b),.39*cos(b),0),.093,enamel)
+            eyes(face,False,blink_now,beat,worried)
+            face.ball((0,-.38,.65),(.37,.22,.13),enamel,material=14 if watching else 13)
+            for side in (-1,1):
+                root.link((side*.42,-.89,0),(side*.46,-1.26,0),.076,"684c45")
+                root.ball((side*.46,-1.32,.10),(.18,.10,.25),"684c45")
+            return
         if kind == "buffalo":
             buffalo_head(face, blink_now, beat, 1 if watching else worried)
         elif kind in animals.ANIMALS:
@@ -614,7 +633,7 @@ def perform(stage, world, scene, style, t, clock, beat, loud, speaker, hero, ind
                 (0, 0.058 * pair, 0.018 * sin(clock * 2.8)),
                 0.72 if lead else 0.92 if portrait and pair else 1.0,
             ),
-            False,
+            lead,
         )
     if partner:
         other = (
